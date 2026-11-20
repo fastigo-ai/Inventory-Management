@@ -578,13 +578,13 @@ export const updateInvoiceStatusService = async (id: string, status: string, rem
         } else {
           // Auto-detect corresponding 60% Client Supply bill by Circle and RA Bill Number for legacy bulk uploads
           const circle = invoice.legacyMetadata?.circle || '';
-          const rawRaNo = (invoice.legacyMetadata as any)?.raBillNo || invoice.supplyRaBillNo || '';
-          let cleanRaNo = String(rawRaNo).replace(/^RA-?/i, '').trim();
+          const rawRaNo = (invoice.legacyMetadata as any)?.raBillNo || invoice.supplyRaBillNo || (invoice.lineItems as any)?.[0]?.legacyData?.raBillNo || '';
+          let cleanRaNo = String(rawRaNo).replace(/^RA-?/i, '').replace(/civil/i, '').replace(/[-_]nahan/i, '').replace(/[-_]solan/i, '').replace(/[-_]rampur/i, '').replace(/[-_]rohru/i, '').trim();
 
           if (!cleanRaNo && invoice.invoiceNumber) {
-            const match = invoice.invoiceNumber.match(/INV\/ER\/([0-9A-Za-z]+)/i);
+            const match = invoice.invoiceNumber.match(/INV\/ER\/([0-9]+)/i);
             if (match && match[1]) {
-              cleanRaNo = match[1].replace(/^RA-?/i, '').trim();
+              cleanRaNo = match[1].trim();
             }
           }
 

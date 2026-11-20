@@ -28,6 +28,7 @@ export default function ItemSummaryMatrixPage() {
   const [showImc, setShowImc] = useState(true);
   const [showSupplyBill, setShowSupplyBill] = useState(true);
   const [showErectionBill, setShowErectionBill] = useState(true);
+  const [showContractorBill, setShowContractorBill] = useState(true);
   const [showWipConsumed, setShowWipConsumed] = useState(true);
   const [showWipRequired, setShowWipRequired] = useState(true);
 
@@ -561,6 +562,10 @@ export default function ItemSummaryMatrixPage() {
             Erection Bill / RA
           </label>
           <label className="flex items-center gap-1.5 cursor-pointer hover:text-indigo-600">
+            <input type="checkbox" checked={showContractorBill} onChange={e => setShowContractorBill(e.target.checked)} className="rounded text-indigo-600 focus:ring-indigo-500" />
+            Contractor Bill
+          </label>
+          <label className="flex items-center gap-1.5 cursor-pointer hover:text-indigo-600">
             <input type="checkbox" checked={showWipConsumed} onChange={e => setShowWipConsumed(e.target.checked)} className="rounded text-indigo-600 focus:ring-indigo-500" />
             WIP Consumed
           </label>
@@ -619,17 +624,26 @@ export default function ItemSummaryMatrixPage() {
                   {showImc && <th className="p-2 min-w-[100px] bg-fuchsia-50 text-right font-bold text-fuchsia-900 border-b border-r border-slate-200">Total JMC Done</th>}
                   {showImc && <th className="p-2 min-w-[100px] bg-orange-50 text-right font-bold text-orange-900 border-b border-r border-slate-200">Bal for JMC</th>}
                   
-                  {showSupplyBill && <th className="p-2 min-w-[100px] bg-indigo-50 text-right font-bold text-indigo-900 border-b border-r border-slate-200">Supply Bill 60%</th>}
-                  {showSupplyBill && <th className="p-2 min-w-[100px] bg-indigo-50 text-right font-bold text-indigo-900 border-b border-r border-slate-200">Supply Bill 30%</th>}
-                  {showSupplyBill && <th className="p-2 min-w-[100px] bg-indigo-50 text-right font-bold text-indigo-900 border-b border-r border-slate-200">Supply Bill 10%</th>}
-                  {showSupplyBill && <th className="p-2 min-w-[125px] bg-emerald-50 text-right font-bold text-emerald-900 border-b border-r border-slate-200">Bill Amount</th>}
-                  {showSupplyBill && <th className="p-2 min-w-[100px] bg-indigo-50 text-right font-bold text-indigo-900 border-b border-r border-slate-200">Supply Bill Cumulative</th>}
+                  {showSupplyBill && <th className="p-2 min-w-[95px] bg-indigo-50 text-right font-bold text-indigo-900 border-b border-r border-slate-200">Supply Bill 60%</th>}
+                  {showSupplyBill && <th className="p-2 min-w-[105px] bg-emerald-50 text-right font-bold text-emerald-900 border-b border-r border-slate-200">Supply 60% (₹)</th>}
+                  {showSupplyBill && <th className="p-2 min-w-[95px] bg-indigo-50 text-right font-bold text-indigo-900 border-b border-r border-slate-200">Supply Bill 30%</th>}
+                  {showSupplyBill && <th className="p-2 min-w-[105px] bg-emerald-50 text-right font-bold text-emerald-900 border-b border-r border-slate-200">Supply 30% (₹)</th>}
+                  {showSupplyBill && <th className="p-2 min-w-[95px] bg-indigo-50 text-right font-bold text-indigo-900 border-b border-r border-slate-200">Supply Bill 10%</th>}
+                  {showSupplyBill && <th className="p-2 min-w-[105px] bg-emerald-50 text-right font-bold text-emerald-900 border-b border-r border-slate-200">Supply 10% (₹)</th>}
+                  {showSupplyBill && <th className="p-2 min-w-[100px] bg-indigo-100/50 text-right font-bold text-indigo-950 border-b border-r border-slate-200">Supply Cumulative</th>}
+                  {showSupplyBill && <th className="p-2 min-w-[115px] bg-emerald-100/50 text-right font-bold text-emerald-950 border-b border-r border-slate-200">Total Supply (₹)</th>}
                   {showSupplyBill && <th className="p-2 min-w-[100px] bg-orange-50 text-right font-bold text-orange-900 border-b border-r border-slate-200">Bal for Supply Bill</th>}
                   
-                  {showErectionBill && <th className="p-2 min-w-[100px] bg-violet-50 text-right font-bold text-violet-900 border-b border-r border-slate-200">Erection Bill 90%</th>}
-                  {showErectionBill && <th className="p-2 min-w-[100px] bg-violet-50 text-right font-bold text-violet-900 border-b border-r border-slate-200">Erection Bill 10%</th>}
-                  {showErectionBill && <th className="p-2 min-w-[100px] bg-violet-50 text-right font-bold text-violet-900 border-b border-r border-slate-200">Erection Bill Cumulative</th>}
+                  {showErectionBill && <th className="p-2 min-w-[95px] bg-violet-50 text-right font-bold text-violet-900 border-b border-r border-slate-200">Erection Bill 90%</th>}
+                  {showErectionBill && <th className="p-2 min-w-[105px] bg-emerald-50 text-right font-bold text-emerald-900 border-b border-r border-slate-200">Erection 90% (₹)</th>}
+                  {showErectionBill && <th className="p-2 min-w-[95px] bg-violet-50 text-right font-bold text-violet-900 border-b border-r border-slate-200">Erection Bill 10%</th>}
+                  {showErectionBill && <th className="p-2 min-w-[105px] bg-emerald-50 text-right font-bold text-emerald-900 border-b border-r border-slate-200">Erection 10% (₹)</th>}
+                  {showErectionBill && <th className="p-2 min-w-[100px] bg-violet-100/50 text-right font-bold text-violet-950 border-b border-r border-slate-200">Erection Cumulative</th>}
+                  {showErectionBill && <th className="p-2 min-w-[115px] bg-emerald-100/50 text-right font-bold text-emerald-950 border-b border-r border-slate-200">Total Erection (₹)</th>}
                   {showErectionBill && <th className="p-2 min-w-[100px] bg-orange-50 text-right font-bold text-orange-900 border-b border-r border-slate-200">Bal for Erection Bill</th>}
+
+                  {showContractorBill && <th className="p-2 min-w-[100px] bg-purple-50 text-right font-bold text-purple-900 border-b border-r border-slate-200">Contractor Bill (Qty)</th>}
+                  {showContractorBill && <th className="p-2 min-w-[115px] bg-emerald-50 text-right font-bold text-emerald-900 border-b border-r border-slate-200">Contractor Bill (₹)</th>}
 
                   {showWipConsumed && <th className="p-2 min-w-[100px] bg-pink-50 text-right font-bold text-pink-900 border-b border-r border-slate-200">WIP Consumed</th>}
                   {showWipRequired && <th className="p-2 min-w-[100px] bg-teal-50 text-right font-bold text-teal-900 border-b border-r border-slate-200">WIP Required</th>}
@@ -639,7 +653,7 @@ export default function ItemSummaryMatrixPage() {
               <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
                 {data.length === 0 ? (
                   <tr>
-                    <td colSpan={30} className="p-8 text-center text-slate-400 font-sans bg-white border-b border-slate-200">
+                    <td colSpan={35} className="p-8 text-center text-slate-400 font-sans bg-white border-b border-slate-200">
                       No summary items found matching selected filters.
                     </td>
                   </tr>
@@ -657,16 +671,33 @@ export default function ItemSummaryMatrixPage() {
                     
                     const mhrovQty = (r.mhrovSolan || 0) + (r.mhrovNahan || 0) + (r.mhrovRampur || 0) + (r.mhrovRohru || 0);
                     const jmcQty = (r.imcSolan || 0) + (r.imcNahan || 0) + (r.imcRampur || 0) + (r.imcRohru || 0);
-                    const supplyBillQty_60 = (r.supplyBilledSolan_60 || 0) + (r.supplyBilledNahan_60 || 0) + (r.supplyBilledRampur_60 || 0) + (r.supplyBilledRohru_60 || 0);
-                    const supplyBillQty_30 = (r.supplyBilledSolan_30 || 0) + (r.supplyBilledNahan_30 || 0) + (r.supplyBilledRampur_30 || 0) + (r.supplyBilledRohru_30 || 0);
-                    const supplyBillQty_10 = (r.supplyBilledSolan_10 || 0) + (r.supplyBilledNahan_10 || 0) + (r.supplyBilledRampur_10 || 0) + (r.supplyBilledRohru_10 || 0);
-                    const supplyBillQty = (r.supplyBilledSolan || 0) + (r.supplyBilledNahan || 0) + (r.supplyBilledRampur || 0) + (r.supplyBilledRohru || 0);
+
+                    // Client Supply Milestones
+                    const supplyBillQty_60 = r.supplyBilled_60 ?? ((r.supplyBilledSolan_60 || 0) + (r.supplyBilledNahan_60 || 0) + (r.supplyBilledRampur_60 || 0) + (r.supplyBilledRohru_60 || 0));
+                    const supplyBillAmt_60 = r.supplyBilledAmount_60 || 0;
+                    const supplyBillQty_30 = r.supplyBilled_30 ?? ((r.supplyBilledSolan_30 || 0) + (r.supplyBilledNahan_30 || 0) + (r.supplyBilledRampur_30 || 0) + (r.supplyBilledRohru_30 || 0));
+                    const supplyBillAmt_30 = r.supplyBilledAmount_30 || 0;
+                    const supplyBillQty_10 = r.supplyBilled_10 ?? ((r.supplyBilledSolan_10 || 0) + (r.supplyBilledNahan_10 || 0) + (r.supplyBilledRampur_10 || 0) + (r.supplyBilledRohru_10 || 0));
+                    const supplyBillAmt_10 = r.supplyBilledAmount_10 || 0;
+
+                    const supplyBillQty = (r.supplyBilledSolan || 0) + (r.supplyBilledNahan || 0) + (r.supplyBilledRampur || 0) + (r.supplyBilledRohru || 0) || (supplyBillQty_60 + supplyBillQty_30 + supplyBillQty_10);
                     const supplyBillAmt = (r.supplyBilledAmountSolan || 0) + (r.supplyBilledAmountNahan || 0) + (r.supplyBilledAmountRampur || 0) + (r.supplyBilledAmountRohru || 0)
                       || (r.supplyBilledAmount || 0)
+                      || (supplyBillAmt_60 + supplyBillAmt_30 + supplyBillAmt_10)
                       || ((supplyBillQty || 0) * (r.rate || 0));
-                    const erectionBillQty_90 = (r.erectionBilledSolan_90 || 0) + (r.erectionBilledNahan_90 || 0) + (r.erectionBilledRampur_90 || 0) + (r.erectionBilledRohru_90 || 0);
-                    const erectionBillQty_10 = (r.erectionBilledSolan_10 || 0) + (r.erectionBilledNahan_10 || 0) + (r.erectionBilledRampur_10 || 0) + (r.erectionBilledRohru_10 || 0);
-                    const erectionBillQty = (r.erectionBilledSolan || 0) + (r.erectionBilledNahan || 0) + (r.erectionBilledRampur || 0) + (r.erectionBilledRohru || 0);
+
+                    // Erection Milestones
+                    const erectionBillQty_90 = r.erectionBilled_90 ?? ((r.erectionBilledSolan_90 || 0) + (r.erectionBilledNahan_90 || 0) + (r.erectionBilledRampur_90 || 0) + (r.erectionBilledRohru_90 || 0));
+                    const erectionBillAmt_90 = r.erectionBilledAmount_90 || 0;
+                    const erectionBillQty_10 = r.erectionBilled_10 ?? ((r.erectionBilledSolan_10 || 0) + (r.erectionBilledNahan_10 || 0) + (r.erectionBilledRampur_10 || 0) + (r.erectionBilledRohru_10 || 0));
+                    const erectionBillAmt_10 = r.erectionBilledAmount_10 || 0;
+
+                    const erectionBillQty = (r.erectionBilledSolan || 0) + (r.erectionBilledNahan || 0) + (r.erectionBilledRampur || 0) + (r.erectionBilledRohru || 0) || (erectionBillQty_90 + erectionBillQty_10);
+                    const erectionBillAmt = (r.erectionBilledAmount || 0) || (erectionBillAmt_90 + erectionBillAmt_10);
+
+                    // Contractor Bills
+                    const contractorBillQty = r.contractorBilledQty || 0;
+                    const contractorBillAmt = r.contractorBilledAmount || 0;
                     
                     const wipConsQty = (r.wipConsumedSolan || 0) + (r.wipConsumedNahan || 0) + (r.wipConsumedRampur || 0) + (r.wipConsumedRohru || 0);
                     const wipReqQty = (r.wipRequiredSolan || 0) + (r.wipRequiredNahan || 0) + (r.wipRequiredRampur || 0) + (r.wipRequiredRohru || 0);
@@ -716,16 +747,25 @@ export default function ItemSummaryMatrixPage() {
                         {showImc && <td className="p-2 text-right text-orange-900 font-medium bg-orange-50/20 border-b border-r border-slate-200">{fmtBal(bal?.imc)}</td>}
                         
                         {showSupplyBill && <td className="p-2 text-right text-indigo-900 font-medium bg-indigo-50/20 border-b border-r border-slate-200">{fmtQty(supplyBillQty_60)}</td>}
+                        {showSupplyBill && <td className="p-2 text-right text-emerald-900 font-medium bg-emerald-50/20 border-b border-r border-slate-200">{fmtAmt(supplyBillAmt_60)}</td>}
                         {showSupplyBill && <td className="p-2 text-right text-indigo-900 font-medium bg-indigo-50/20 border-b border-r border-slate-200">{fmtQty(supplyBillQty_30)}</td>}
+                        {showSupplyBill && <td className="p-2 text-right text-emerald-900 font-medium bg-emerald-50/20 border-b border-r border-slate-200">{fmtAmt(supplyBillAmt_30)}</td>}
                         {showSupplyBill && <td className="p-2 text-right text-indigo-900 font-medium bg-indigo-50/20 border-b border-r border-slate-200">{fmtQty(supplyBillQty_10)}</td>}
-                        {showSupplyBill && <td className="p-2 text-right text-emerald-900 font-semibold bg-emerald-50/25 border-b border-r border-slate-200">{fmtAmt(supplyBillAmt)}</td>}
+                        {showSupplyBill && <td className="p-2 text-right text-emerald-900 font-medium bg-emerald-50/20 border-b border-r border-slate-200">{fmtAmt(supplyBillAmt_10)}</td>}
                         {showSupplyBill && <td className="p-2 text-right text-indigo-900 font-bold bg-indigo-100/30 border-b border-r border-slate-200">{fmtQty(supplyBillQty)}</td>}
+                        {showSupplyBill && <td className="p-2 text-right text-emerald-900 font-bold bg-emerald-100/30 border-b border-r border-slate-200">{fmtAmt(supplyBillAmt)}</td>}
                         {showSupplyBill && <td className="p-2 text-right text-orange-900 font-medium bg-orange-50/20 border-b border-r border-slate-200">{fmtBal(bal?.supplyBill)}</td>}
                         
                         {showErectionBill && <td className="p-2 text-right text-violet-900 font-medium bg-violet-50/20 border-b border-r border-slate-200">{fmtQty(erectionBillQty_90)}</td>}
+                        {showErectionBill && <td className="p-2 text-right text-emerald-900 font-medium bg-emerald-50/20 border-b border-r border-slate-200">{fmtAmt(erectionBillAmt_90)}</td>}
                         {showErectionBill && <td className="p-2 text-right text-violet-900 font-medium bg-violet-50/20 border-b border-r border-slate-200">{fmtQty(erectionBillQty_10)}</td>}
+                        {showErectionBill && <td className="p-2 text-right text-emerald-900 font-medium bg-emerald-50/20 border-b border-r border-slate-200">{fmtAmt(erectionBillAmt_10)}</td>}
                         {showErectionBill && <td className="p-2 text-right text-violet-900 font-bold bg-violet-100/30 border-b border-r border-slate-200">{fmtQty(erectionBillQty)}</td>}
+                        {showErectionBill && <td className="p-2 text-right text-emerald-900 font-bold bg-emerald-100/30 border-b border-r border-slate-200">{fmtAmt(erectionBillAmt)}</td>}
                         {showErectionBill && <td className="p-2 text-right text-orange-900 font-medium bg-orange-50/20 border-b border-r border-slate-200">{fmtBal(bal?.erectionBill)}</td>}
+
+                        {showContractorBill && <td className="p-2 text-right text-purple-900 font-medium bg-purple-50/20 border-b border-r border-slate-200">{fmtQty(contractorBillQty)}</td>}
+                        {showContractorBill && <td className="p-2 text-right text-emerald-900 font-bold bg-emerald-50/25 border-b border-r border-slate-200">{fmtAmt(contractorBillAmt)}</td>}
 
                         {showWipConsumed && <td className="p-2 text-right text-pink-900 font-medium bg-pink-50/20 border-b border-r border-slate-200">{fmtQty(wipConsQty)}</td>}
                         {showWipRequired && <td className="p-2 text-right text-teal-900 font-medium bg-teal-50/20 border-b border-r border-slate-200">{fmtQty(wipReqQty)}</td>}
@@ -737,6 +777,7 @@ export default function ItemSummaryMatrixPage() {
               <tfoot className="sticky bottom-0 z-20 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
                 {!loading && data.length > 0 && (() => {
                   const fmtTotal = (v: any) => (v != null ? Math.round(v).toLocaleString('en-IN') : '0');
+                  const fmtTotalAmt = (v: any) => (v ? `₹${Math.round(v).toLocaleString('en-IN')}` : '-');
 
                   let totalLoa = 0;
                   let totalBom = 0;
@@ -745,12 +786,26 @@ export default function ItemSummaryMatrixPage() {
                   let totalInvQty = 0;
                   let totalMhrov = 0;
                   let totalJmc = 0;
+                  
                   let totalSupply60 = 0;
+                  let totalSupply60Amt = 0;
                   let totalSupply30 = 0;
+                  let totalSupply30Amt = 0;
                   let totalSupply10 = 0;
-                  let totalSupplyBillAmt = 0;
+                  let totalSupply10Amt = 0;
                   let totalSupplyBill = 0;
+                  let totalSupplyBillAmt = 0;
+
+                  let totalErection90 = 0;
+                  let totalErection90Amt = 0;
+                  let totalErection10 = 0;
+                  let totalErection10Amt = 0;
                   let totalErectionBill = 0;
+                  let totalErectionBillAmt = 0;
+
+                  let totalContractorQty = 0;
+                  let totalContractorAmt = 0;
+
                   let totalWipConsumed = 0;
                   let totalWipRequired = 0;
                   
@@ -772,20 +827,44 @@ export default function ItemSummaryMatrixPage() {
                     totalMhrov += (r.mhrovSolan || r.mhrovNahan || r.mhrovRampur || r.mhrovRohru || r.mhrov?.solan || r.mhrov?.nahan || r.mhrov?.rampur || r.mhrov?.rohru || 0);
                     totalJmc += (r.imcSolan || r.imcNahan || r.imcRampur || r.imcRohru || r.imc?.solan || r.imc?.nahan || r.imc?.rampur || r.imc?.rohru || 0);
                     
-                    const s60 = (r.supplyBilledSolan_60 || 0) + (r.supplyBilledNahan_60 || 0) + (r.supplyBilledRampur_60 || 0) + (r.supplyBilledRohru_60 || 0);
-                    const s30 = (r.supplyBilledSolan_30 || 0) + (r.supplyBilledNahan_30 || 0) + (r.supplyBilledRampur_30 || 0) + (r.supplyBilledRohru_30 || 0);
-                    const s10 = (r.supplyBilledSolan_10 || 0) + (r.supplyBilledNahan_10 || 0) + (r.supplyBilledRampur_10 || 0) + (r.supplyBilledRohru_10 || 0);
-                    const sCum = (r.supplyBilledSolan || 0) + (r.supplyBilledNahan || 0) + (r.supplyBilledRampur || 0) + (r.supplyBilledRohru || 0);
+                    const s60 = r.supplyBilled_60 ?? ((r.supplyBilledSolan_60 || 0) + (r.supplyBilledNahan_60 || 0) + (r.supplyBilledRampur_60 || 0) + (r.supplyBilledRohru_60 || 0));
+                    const s60Amt = r.supplyBilledAmount_60 || 0;
+                    const s30 = r.supplyBilled_30 ?? ((r.supplyBilledSolan_30 || 0) + (r.supplyBilledNahan_30 || 0) + (r.supplyBilledRampur_30 || 0) + (r.supplyBilledRohru_30 || 0));
+                    const s30Amt = r.supplyBilledAmount_30 || 0;
+                    const s10 = r.supplyBilled_10 ?? ((r.supplyBilledSolan_10 || 0) + (r.supplyBilledNahan_10 || 0) + (r.supplyBilledRampur_10 || 0) + (r.supplyBilledRohru_10 || 0));
+                    const s10Amt = r.supplyBilledAmount_10 || 0;
+                    const sCum = (r.supplyBilledSolan || 0) + (r.supplyBilledNahan || 0) + (r.supplyBilledRampur || 0) + (r.supplyBilledRohru || 0) || (s60 + s30 + s10);
                     const sAmt = (r.supplyBilledAmountSolan || 0) + (r.supplyBilledAmountNahan || 0) + (r.supplyBilledAmountRampur || 0) + (r.supplyBilledAmountRohru || 0)
                       || (r.supplyBilledAmount || 0)
+                      || (s60Amt + s30Amt + s10Amt)
                       || (sCum * (r.rate || 0));
 
                     totalSupply60 += s60;
+                    totalSupply60Amt += s60Amt;
                     totalSupply30 += s30;
+                    totalSupply30Amt += s30Amt;
                     totalSupply10 += s10;
+                    totalSupply10Amt += s10Amt;
                     totalSupplyBill += sCum;
                     totalSupplyBillAmt += sAmt;
-                    totalErectionBill += (r.erectionBilledSolan || r.erectionBilledNahan || r.erectionBilledRampur || r.erectionBilledRohru || 0);
+
+                    const e90 = r.erectionBilled_90 ?? ((r.erectionBilledSolan_90 || 0) + (r.erectionBilledNahan_90 || 0) + (r.erectionBilledRampur_90 || 0) + (r.erectionBilledRohru_90 || 0));
+                    const e90Amt = r.erectionBilledAmount_90 || 0;
+                    const e10 = r.erectionBilled_10 ?? ((r.erectionBilledSolan_10 || 0) + (r.erectionBilledNahan_10 || 0) + (r.erectionBilledRampur_10 || 0) + (r.erectionBilledRohru_10 || 0));
+                    const e10Amt = r.erectionBilledAmount_10 || 0;
+                    const eCum = (r.erectionBilledSolan || 0) + (r.erectionBilledNahan || 0) + (r.erectionBilledRampur || 0) + (r.erectionBilledRohru || 0) || (e90 + e10);
+                    const eAmt = (r.erectionBilledAmount || 0) || (e90Amt + e10Amt);
+
+                    totalErection90 += e90;
+                    totalErection90Amt += e90Amt;
+                    totalErection10 += e10;
+                    totalErection10Amt += e10Amt;
+                    totalErectionBill += eCum;
+                    totalErectionBillAmt += eAmt;
+
+                    totalContractorQty += (r.contractorBilledQty || 0);
+                    totalContractorAmt += (r.contractorBilledAmount || 0);
+
                     totalWipConsumed += (r.wipConsumedSolan || r.wipConsumedNahan || r.wipConsumedRampur || r.wipConsumedRohru || 0);
                     totalWipRequired += (r.wipRequiredSolan || r.wipRequiredNahan || r.wipRequiredRampur || r.wipRequiredRohru || 0);
                     
@@ -830,16 +909,25 @@ export default function ItemSummaryMatrixPage() {
                       {showImc && <td className="p-2 text-right text-orange-300 border-r border-slate-700">{fmtTotal(totalBalImc)}</td>}
                       
                       {showSupplyBill && <td className="p-2 text-right text-indigo-300 border-r border-slate-700">{fmtTotal(totalSupply60)}</td>}
+                      {showSupplyBill && <td className="p-2 text-right text-emerald-300 border-r border-slate-700">{fmtTotalAmt(totalSupply60Amt)}</td>}
                       {showSupplyBill && <td className="p-2 text-right text-indigo-300 border-r border-slate-700">{fmtTotal(totalSupply30)}</td>}
+                      {showSupplyBill && <td className="p-2 text-right text-emerald-300 border-r border-slate-700">{fmtTotalAmt(totalSupply30Amt)}</td>}
                       {showSupplyBill && <td className="p-2 text-right text-indigo-300 border-r border-slate-700">{fmtTotal(totalSupply10)}</td>}
-                      {showSupplyBill && <td className="p-2 text-right text-emerald-300 font-semibold border-r border-slate-700">{totalSupplyBillAmt ? `₹${Math.round(totalSupplyBillAmt).toLocaleString('en-IN')}` : '-'}</td>}
+                      {showSupplyBill && <td className="p-2 text-right text-emerald-300 border-r border-slate-700">{fmtTotalAmt(totalSupply10Amt)}</td>}
                       {showSupplyBill && <td className="p-2 text-right text-indigo-300 font-bold border-r border-slate-700">{fmtTotal(totalSupplyBill)}</td>}
+                      {showSupplyBill && <td className="p-2 text-right text-emerald-300 font-bold border-r border-slate-700">{fmtTotalAmt(totalSupplyBillAmt)}</td>}
                       {showSupplyBill && <td className="p-2 text-right text-orange-300 border-r border-slate-700">{fmtTotal(totalBalSupplyBill)}</td>}
                       
-                      {showErectionBill && <td className="p-2 text-right text-violet-300 border-r border-slate-700">{fmtTotal(totalErectionBill)}</td>}
-                      {showErectionBill && <td className="p-2 text-right text-violet-300 border-r border-slate-700"></td>}
-                      {showErectionBill && <td className="p-2 text-right text-violet-300 border-r border-slate-700"></td>}
+                      {showErectionBill && <td className="p-2 text-right text-violet-300 border-r border-slate-700">{fmtTotal(totalErection90)}</td>}
+                      {showErectionBill && <td className="p-2 text-right text-emerald-300 border-r border-slate-700">{fmtTotalAmt(totalErection90Amt)}</td>}
+                      {showErectionBill && <td className="p-2 text-right text-violet-300 border-r border-slate-700">{fmtTotal(totalErection10)}</td>}
+                      {showErectionBill && <td className="p-2 text-right text-emerald-300 border-r border-slate-700">{fmtTotalAmt(totalErection10Amt)}</td>}
+                      {showErectionBill && <td className="p-2 text-right text-violet-300 font-bold border-r border-slate-700">{fmtTotal(totalErectionBill)}</td>}
+                      {showErectionBill && <td className="p-2 text-right text-emerald-300 font-bold border-r border-slate-700">{fmtTotalAmt(totalErectionBillAmt)}</td>}
                       {showErectionBill && <td className="p-2 text-right text-orange-300 border-r border-slate-700">{fmtTotal(totalBalErectionBill)}</td>}
+
+                      {showContractorBill && <td className="p-2 text-right text-purple-300 border-r border-slate-700">{fmtTotal(totalContractorQty)}</td>}
+                      {showContractorBill && <td className="p-2 text-right text-emerald-300 font-bold border-r border-slate-700">{fmtTotalAmt(totalContractorAmt)}</td>}
 
                       {showWipConsumed && <td className="p-2 text-right text-rose-300 border-r border-slate-700">{fmtTotal(totalWipConsumed)}</td>}
                       {showWipRequired && <td className="p-2 text-right text-emerald-300 border-r border-slate-700">{fmtTotal(totalWipRequired)}</td>}

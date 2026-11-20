@@ -662,13 +662,13 @@ async function computeItemMatrixSummaryInner(pkgArray: string[], circArray: stri
       { status: { $nin: ['Rejected', 'Cancelled'] } },
       { circle: 1, 'items.approvedQty': 1, 'items.claimedQty': 1, 'items.itemId': 1, 'items.tempCode': 1, 'items.loaSerialNo': 1, 'items.loaSrNo': 1, 'items.circle': 1 }
     ).lean(),
-    ClientBill.find(
-      { billType: 'Erection', status: { $nin: ['Draft', 'Rejected'] as any[] } },
-      { circle: 1, package: 1, stage: 1, 'items.raBillQty': 1, 'items.itemId': 1, 'items.tempCode': 1, 'items.loaSrNo': 1 }
+    ContractorInvoice.find(
+      { status: { $nin: ['Rejected', 'Cancelled'] as any[] } },
+      { 'legacyMetadata.circle': 1, circle: 1, 'legacyMetadata.package': 1, package: 1, billingCategory: 1, stage: 1, 'lineItems.erectedQty': 1, 'lineItems.jmcDoneQty': 1, 'lineItems.quantity': 1, 'lineItems.itemId': 1, 'lineItems.tempCode': 1, 'lineItems.loaSrNo': 1, 'lineItems.loaSerialNo': 1, 'lineItems.legacyData': 1, 'lineItems.baseAmount': 1, 'lineItems.totalAmount': 1, 'lineItems.rate': 1 }
     ).lean(),
     ClientBill.find(
-      { billType: 'Supply', status: { $nin: ['Draft', 'Rejected'] as any[] } },
-      { circle: 1, package: 1, stage: 1, 'items.raBillQty': 1, 'items.itemId': 1, 'items.tempCode': 1, 'items.loaSrNo': 1, 'items.totalAmount': 1, 'items.boqRate': 1 }
+      { billType: 'Supply', status: { $nin: ['Rejected', 'Cancelled'] as any[] } },
+      { circle: 1, package: 1, stage: 1, 'items.raBillQty': 1, 'items.itemId': 1, 'items.tempCode': 1, 'items.loaSrNo': 1, 'items.totalAmount': 1, 'items.gstAmount': 1, 'items.boqRate': 1 }
     ).lean(),
     WipRegister.find(
       { status: { $nin: ['Rejected', 'Cancelled'] } },
@@ -950,130 +950,204 @@ async function computeItemMatrixSummaryInner(pkgArray: string[], circArray: stri
     });
   });
 
-  // 4b. Erection Billed
-  const getErecInit = () => ({ solan: 0, solan_90: 0, solan_60: 0, solan_30: 0, solan_10: 0, nahan: 0, nahan_90: 0, nahan_60: 0, nahan_30: 0, nahan_10: 0, rampur: 0, rampur_90: 0, rampur_60: 0, rampur_30: 0, rampur_10: 0, rohru: 0, rohru_90: 0, rohru_60: 0, rohru_30: 0, rohru_10: 0 });
-  const erectionMap = new Map<string, Record<string, number>>();
-  contractorInvoices.forEach(doc => {
-    const docCirc = ((doc as any).circle || '').toLowerCase();
-    const stageStr = ((doc as any).stage || '').toLowerCase();
-    ((doc as any).items || []).forEach((line: any) => {
-      const qty = Number(line.raBillQty || 0);
-      if (qty > 0) {
-        const lineCirc = (line.circle || docCirc || '').toLowerCase();
-        const targetTCs = getTargetTempCodes(line.itemId, line.tempCode, line.loaSerialNo || line.loaSrNo || line.sku, line.package || (doc as any).package, lineCirc);
-        
-        const applyQty = (obj: any, c: string, q: number) => {
-           obj[c] += q;
-           if (stageStr.includes('90')) obj[`${c}_90`] += q;
-           else if (stageStr.includes('60')) obj[`${c}_60`] += q;
-           else if (stageStr.includes('30')) obj[`${c}_30`] += q;
-           else if (stageStr.includes('10')) obj[`${c}_10`] += q;
-        };
+  // 4b. Erection Billed & Contractor Billed (Contractor Invoices)
+  const getErecInit = () => ({
+    solan: 0, solan_90: 0, solan_10: 0, solan_amt: 0, solan_90_amt: 0, solan_10_amt: 0,
+    nahan: 0, nahan_90: 0, nahan_10: 0, nahan_amt: 0, nahan_90_amt: 0, nahan_10_amt: 0,
+    rampur: 0, rampur_90: 0, rampur_10: 0, rampur_amt: 0, rampur_90_amt: 0, rampur_10_amt: 0,
+    rohru: 0, rohru_90: 0, rohru_10: 0, rohru_amt: 0, rohru_90_amt: 0, rohru_10_amt: 0,
+    total_qty: 0, total_90: 0, total_10: 0, total_amt: 0, total_90_amt: 0, total_10_amt: 0
+  });
+  const getContInit = () => ({
+    solan: 0, solan_amt: 0, nahan: 0, nahan_amt: 0, rampur: 0, rampur_amt: 0, rohru: 0, rohru_amt: 0,
+    total_qty: 0, total_amt: 0
+  });
 
-        if (targetTCs.length === 1) {
-           const tc = targetTCs[0];
-           if (!erectionMap.has(tc)) erectionMap.set(tc, getErecInit());
-           const erecObj = erectionMap.get(tc)!;
-           if (lineCirc.includes('solan')) applyQty(erecObj, 'solan', qty);
-           else if (lineCirc.includes('nahan')) applyQty(erecObj, 'nahan', qty);
-           else if (lineCirc.includes('rampur')) applyQty(erecObj, 'rampur', qty);
-           else if (lineCirc.includes('rohru')) applyQty(erecObj, 'rohru', qty);
-           else applyQty(erecObj, 'nahan', qty);
-        } else if (targetTCs.length > 1) {
-           let totalLoaQty = 0;
-           targetTCs.forEach(tc => {
+  const erectionMap = new Map<string, any>();
+  const contractorBillMap = new Map<string, any>();
+
+  contractorInvoices.forEach(doc => {
+    const docCirc = ((doc as any).legacyMetadata?.circle || (doc as any).circle || '').toLowerCase();
+    const docPkg = (doc as any).legacyMetadata?.package || (doc as any).package;
+    const stageStr = ((doc as any).stage || '').toLowerCase();
+    const isErection = ((doc as any).billingCategory || '').toLowerCase().includes('erection');
+    
+    const lines = (doc as any).lineItems || (doc as any).items || [];
+    lines.forEach((line: any) => {
+      const qty = Number(line.erectedQty || line.jmcDoneQty || line.quantity || line.raBillQty || 0);
+      const lineAmt = Number(line.totalAmount || line.baseAmount || 0) || (qty * Number(line.rate || 0));
+      if (qty > 0 || lineAmt > 0) {
+        const lineCirc = (line.circle || docCirc || '').toLowerCase();
+        const loaNo = line.loaSrNo || line.loaSerialNo || line.legacyData?.loaSerialNo || line.sku;
+        const targetTCs = getTargetTempCodes(line.itemId, line.tempCode, loaNo, line.package || docPkg, lineCirc);
+
+        if (isErection) {
+          const applyErec = (obj: any, c: string, q: number, amt: number) => {
+            obj[c] = (obj[c] || 0) + q;
+            obj[`${c}_amt`] = (obj[`${c}_amt`] || 0) + amt;
+            obj.total_qty = (obj.total_qty || 0) + q;
+            obj.total_amt = (obj.total_amt || 0) + amt;
+            if (stageStr.includes('10')) {
+              obj[`${c}_10`] = (obj[`${c}_10`] || 0) + q;
+              obj[`${c}_10_amt`] = (obj[`${c}_10_amt`] || 0) + amt;
+              obj.total_10 = (obj.total_10 || 0) + q;
+              obj.total_10_amt = (obj.total_10_amt || 0) + amt;
+            } else {
+              obj[`${c}_90`] = (obj[`${c}_90`] || 0) + q;
+              obj[`${c}_90_amt`] = (obj[`${c}_90_amt`] || 0) + amt;
+              obj.total_90 = (obj.total_90 || 0) + q;
+              obj.total_90_amt = (obj.total_90_amt || 0) + amt;
+            }
+          };
+
+          if (targetTCs.length === 1) {
+            const tc = targetTCs[0];
+            if (!erectionMap.has(tc)) erectionMap.set(tc, getErecInit());
+            const erecObj = erectionMap.get(tc)!;
+            const cKey = lineCirc.includes('solan') ? 'solan' : (lineCirc.includes('rampur') ? 'rampur' : (lineCirc.includes('rohru') ? 'rohru' : 'nahan'));
+            applyErec(erecObj, cKey, qty, lineAmt);
+          } else if (targetTCs.length > 1) {
+            let totalLoaQty = 0;
+            targetTCs.forEach(tc => {
               const grp = groupedItemsMap.get(tc);
               if (grp) {
-                 if (lineCirc.includes('solan')) totalLoaQty += grp.solanLoaQty;
-                 else if (lineCirc.includes('nahan')) totalLoaQty += grp.nahanLoaQty;
-                 else if (lineCirc.includes('rampur')) totalLoaQty += grp.rampurLoaQty;
-                 else if (lineCirc.includes('rohru')) totalLoaQty += grp.rohruLoaQty;
+                if (lineCirc.includes('solan')) totalLoaQty += grp.solanLoaQty;
+                else if (lineCirc.includes('rampur')) totalLoaQty += grp.rampurLoaQty;
+                else if (lineCirc.includes('rohru')) totalLoaQty += grp.rohruLoaQty;
+                else totalLoaQty += grp.nahanLoaQty;
               }
-           });
-           targetTCs.forEach(tc => {
+            });
+            targetTCs.forEach(tc => {
               const grp = groupedItemsMap.get(tc);
               if (grp) {
-                 let myLoaQty = 0;
-                 if (lineCirc.includes('solan')) myLoaQty = grp.solanLoaQty;
-                 else if (lineCirc.includes('nahan')) myLoaQty = grp.nahanLoaQty;
-                 else if (lineCirc.includes('rampur')) myLoaQty = grp.rampurLoaQty;
-                 else if (lineCirc.includes('rohru')) myLoaQty = grp.rohruLoaQty;
-                 
-                 const distributedQty = totalLoaQty > 0 ? (qty * (myLoaQty / totalLoaQty)) : (qty / targetTCs.length);
-                 if (!erectionMap.has(tc)) erectionMap.set(tc, getErecInit());
-                 const erecObj = erectionMap.get(tc)!;
-                 if (lineCirc.includes('solan')) applyQty(erecObj, 'solan', distributedQty);
-                 else if (lineCirc.includes('nahan')) applyQty(erecObj, 'nahan', distributedQty);
-                 else if (lineCirc.includes('rampur')) applyQty(erecObj, 'rampur', distributedQty);
-                 else if (lineCirc.includes('rohru')) applyQty(erecObj, 'rohru', distributedQty);
-                 else applyQty(erecObj, 'nahan', distributedQty);
+                const myLoa = lineCirc.includes('solan') ? grp.solanLoaQty : (lineCirc.includes('rampur') ? grp.rampurLoaQty : (lineCirc.includes('rohru') ? grp.rohruLoaQty : grp.nahanLoaQty));
+                const distQ = totalLoaQty > 0 ? (qty * (myLoa / totalLoaQty)) : (qty / targetTCs.length);
+                const distAmt = totalLoaQty > 0 ? (lineAmt * (myLoa / totalLoaQty)) : (lineAmt / targetTCs.length);
+                if (!erectionMap.has(tc)) erectionMap.set(tc, getErecInit());
+                const erecObj = erectionMap.get(tc)!;
+                const cKey = lineCirc.includes('solan') ? 'solan' : (lineCirc.includes('rampur') ? 'rampur' : (lineCirc.includes('rohru') ? 'rohru' : 'nahan'));
+                applyErec(erecObj, cKey, distQ, distAmt);
               }
-           });
+            });
+          }
+        } else {
+          // Contractor Service Bill
+          const applyCont = (obj: any, c: string, q: number, amt: number) => {
+            obj[c] = (obj[c] || 0) + q;
+            obj[`${c}_amt`] = (obj[`${c}_amt`] || 0) + amt;
+            obj.total_qty = (obj.total_qty || 0) + q;
+            obj.total_amt = (obj.total_amt || 0) + amt;
+          };
+          if (targetTCs.length === 1) {
+            const tc = targetTCs[0];
+            if (!contractorBillMap.has(tc)) contractorBillMap.set(tc, getContInit());
+            const contObj = contractorBillMap.get(tc)!;
+            const cKey = lineCirc.includes('solan') ? 'solan' : (lineCirc.includes('rampur') ? 'rampur' : (lineCirc.includes('rohru') ? 'rohru' : 'nahan'));
+            applyCont(contObj, cKey, qty, lineAmt);
+          } else if (targetTCs.length > 1) {
+            let totalLoaQty = 0;
+            targetTCs.forEach(tc => {
+              const grp = groupedItemsMap.get(tc);
+              if (grp) {
+                if (lineCirc.includes('solan')) totalLoaQty += grp.solanLoaQty;
+                else if (lineCirc.includes('rampur')) totalLoaQty += grp.rampurLoaQty;
+                else if (lineCirc.includes('rohru')) totalLoaQty += grp.rohruLoaQty;
+                else totalLoaQty += grp.nahanLoaQty;
+              }
+            });
+            targetTCs.forEach(tc => {
+              const grp = groupedItemsMap.get(tc);
+              if (grp) {
+                const myLoa = lineCirc.includes('solan') ? grp.solanLoaQty : (lineCirc.includes('rampur') ? grp.rampurLoaQty : (lineCirc.includes('rohru') ? grp.rohruLoaQty : grp.nahanLoaQty));
+                const distQ = totalLoaQty > 0 ? (qty * (myLoa / totalLoaQty)) : (qty / targetTCs.length);
+                const distAmt = totalLoaQty > 0 ? (lineAmt * (myLoa / totalLoaQty)) : (lineAmt / targetTCs.length);
+                if (!contractorBillMap.has(tc)) contractorBillMap.set(tc, getContInit());
+                const contObj = contractorBillMap.get(tc)!;
+                const cKey = lineCirc.includes('solan') ? 'solan' : (lineCirc.includes('rampur') ? 'rampur' : (lineCirc.includes('rohru') ? 'rohru' : 'nahan'));
+                applyCont(contObj, cKey, distQ, distAmt);
+              }
+            });
+          }
         }
       }
     });
   });
 
   // 5. Supply Billed (Client Bill - Supply)
-  const getSupInit = () => ({ solan: 0, solan_60: 0, solan_30: 0, solan_10: 0, solan_amt: 0, nahan: 0, nahan_60: 0, nahan_30: 0, nahan_10: 0, nahan_amt: 0, rampur: 0, rampur_60: 0, rampur_30: 0, rampur_10: 0, rampur_amt: 0, rohru: 0, rohru_60: 0, rohru_30: 0, rohru_10: 0, rohru_amt: 0 });
-  const supplyBilledMap = new Map<string, Record<string, number>>();
+  const getSupInit = () => ({ 
+    solan: 0, solan_60: 0, solan_30: 0, solan_10: 0, solan_amt: 0, solan_60_amt: 0, solan_30_amt: 0, solan_10_amt: 0,
+    nahan: 0, nahan_60: 0, nahan_30: 0, nahan_10: 0, nahan_amt: 0, nahan_60_amt: 0, nahan_30_amt: 0, nahan_10_amt: 0,
+    rampur: 0, rampur_60: 0, rampur_30: 0, rampur_10: 0, rampur_amt: 0, rampur_60_amt: 0, rampur_30_amt: 0, rampur_10_amt: 0,
+    rohru: 0, rohru_60: 0, rohru_30: 0, rohru_10: 0, rohru_amt: 0, rohru_60_amt: 0, rohru_30_amt: 0, rohru_10_amt: 0,
+    total_qty: 0, total_60: 0, total_30: 0, total_10: 0, total_amt: 0, total_60_amt: 0, total_30_amt: 0, total_10_amt: 0
+  });
+  const supplyBilledMap = new Map<string, any>();
   pis.forEach(doc => {
     const docCirc = ((doc as any).circle || '').toLowerCase();
     const stageStr = ((doc as any).stage || '').toLowerCase();
     
     ((doc as any).items || []).forEach((line: any) => {
       const qty = Number(line.raBillQty || 0);
-      const lineAmt = Number(line.totalAmount || 0) || (qty * Number(line.boqRate || 0));
+      const lineAmt = Number(line.totalAmount || 0) + Number(line.gstAmount || 0) || (qty * Number(line.boqRate || 0));
       if (qty > 0 || lineAmt > 0) {
         const lineCirc = (line.circle || docCirc || '').toLowerCase();
         const targetTCs = getTargetTempCodes(line.itemId, line.tempCode, line.loaSerialNo || line.loaSrNo || line.sku, line.package || (doc as any).package, lineCirc);
         
         const applyQty = (supObj: any, c: string, q: number, amt: number) => {
-           supObj[c] += q;
+           supObj[c] = (supObj[c] || 0) + q;
            supObj[`${c}_amt`] = (supObj[`${c}_amt`] || 0) + amt;
-           if (stageStr.includes('60')) supObj[`${c}_60`] += q;
-           else if (stageStr.includes('30')) supObj[`${c}_30`] += q;
-           else if (stageStr.includes('10')) supObj[`${c}_10`] += q;
+           supObj.total_qty = (supObj.total_qty || 0) + q;
+           supObj.total_amt = (supObj.total_amt || 0) + amt;
+           if (stageStr.includes('60')) {
+             supObj[`${c}_60`] = (supObj[`${c}_60`] || 0) + q;
+             supObj[`${c}_60_amt`] = (supObj[`${c}_60_amt`] || 0) + amt;
+             supObj.total_60 = (supObj.total_60 || 0) + q;
+             supObj.total_60_amt = (supObj.total_60_amt || 0) + amt;
+           } else if (stageStr.includes('30')) {
+             supObj[`${c}_30`] = (supObj[`${c}_30`] || 0) + q;
+             supObj[`${c}_30_amt`] = (supObj[`${c}_30_amt`] || 0) + amt;
+             supObj.total_30 = (supObj.total_30 || 0) + q;
+             supObj.total_30_amt = (supObj.total_30_amt || 0) + amt;
+           } else if (stageStr.includes('10')) {
+             supObj[`${c}_10`] = (supObj[`${c}_10`] || 0) + q;
+             supObj[`${c}_10_amt`] = (supObj[`${c}_10_amt`] || 0) + amt;
+             supObj.total_10 = (supObj.total_10 || 0) + q;
+             supObj.total_10_amt = (supObj.total_10_amt || 0) + amt;
+           } else {
+             supObj[`${c}_60`] = (supObj[`${c}_60`] || 0) + q;
+             supObj[`${c}_60_amt`] = (supObj[`${c}_60_amt`] || 0) + amt;
+             supObj.total_60 = (supObj.total_60 || 0) + q;
+             supObj.total_60_amt = (supObj.total_60_amt || 0) + amt;
+           }
         };
 
         if (targetTCs.length === 1) {
            const tc = targetTCs[0];
            if (!supplyBilledMap.has(tc)) supplyBilledMap.set(tc, getSupInit());
            const supObj = supplyBilledMap.get(tc)!;
-           if (lineCirc.includes('solan')) applyQty(supObj, 'solan', qty, lineAmt);
-           else if (lineCirc.includes('nahan')) applyQty(supObj, 'nahan', qty, lineAmt);
-           else if (lineCirc.includes('rampur')) applyQty(supObj, 'rampur', qty, lineAmt);
-           else if (lineCirc.includes('rohru')) applyQty(supObj, 'rohru', qty, lineAmt);
-           else applyQty(supObj, 'nahan', qty, lineAmt);
+           const cKey = lineCirc.includes('solan') ? 'solan' : (lineCirc.includes('rampur') ? 'rampur' : (lineCirc.includes('rohru') ? 'rohru' : 'nahan'));
+           applyQty(supObj, cKey, qty, lineAmt);
         } else if (targetTCs.length > 1) {
            let totalLoaQty = 0;
            targetTCs.forEach(tc => {
               const grp = groupedItemsMap.get(tc);
               if (grp) {
                  if (lineCirc.includes('solan')) totalLoaQty += grp.solanLoaQty;
-                 else if (lineCirc.includes('nahan')) totalLoaQty += grp.nahanLoaQty;
                  else if (lineCirc.includes('rampur')) totalLoaQty += grp.rampurLoaQty;
                  else if (lineCirc.includes('rohru')) totalLoaQty += grp.rohruLoaQty;
+                 else totalLoaQty += grp.nahanLoaQty;
               }
            });
            targetTCs.forEach(tc => {
               const grp = groupedItemsMap.get(tc);
               if (grp) {
-                 let myLoaQty = 0;
-                 if (lineCirc.includes('solan')) myLoaQty = grp.solanLoaQty;
-                 else if (lineCirc.includes('nahan')) myLoaQty = grp.nahanLoaQty;
-                 else if (lineCirc.includes('rampur')) myLoaQty = grp.rampurLoaQty;
-                 else if (lineCirc.includes('rohru')) myLoaQty = grp.rohruLoaQty;
-                 
-                 const distributedQty = totalLoaQty > 0 ? (qty * (myLoaQty / totalLoaQty)) : (qty / targetTCs.length);
-                 const distributedAmt = totalLoaQty > 0 ? (lineAmt * (myLoaQty / totalLoaQty)) : (lineAmt / targetTCs.length);
+                 const myLoa = lineCirc.includes('solan') ? grp.solanLoaQty : (lineCirc.includes('rampur') ? grp.rampurLoaQty : (lineCirc.includes('rohru') ? grp.rohruLoaQty : grp.nahanLoaQty));
+                 const distQ = totalLoaQty > 0 ? (qty * (myLoa / totalLoaQty)) : (qty / targetTCs.length);
+                 const distAmt = totalLoaQty > 0 ? (lineAmt * (myLoa / totalLoaQty)) : (lineAmt / targetTCs.length);
                  if (!supplyBilledMap.has(tc)) supplyBilledMap.set(tc, getSupInit());
                  const supObj = supplyBilledMap.get(tc)!;
-                 if (lineCirc.includes('solan')) applyQty(supObj, 'solan', distributedQty, distributedAmt);
-                 else if (lineCirc.includes('nahan')) applyQty(supObj, 'nahan', distributedQty, distributedAmt);
-                 else if (lineCirc.includes('rampur')) applyQty(supObj, 'rampur', distributedQty, distributedAmt);
-                 else if (lineCirc.includes('rohru')) applyQty(supObj, 'rohru', distributedQty, distributedAmt);
-                 else applyQty(supObj, 'nahan', distributedQty, distributedAmt);
+                 const cKey = lineCirc.includes('solan') ? 'solan' : (lineCirc.includes('rampur') ? 'rampur' : (lineCirc.includes('rohru') ? 'rohru' : 'nahan'));
+                 applyQty(supObj, cKey, distQ, distAmt);
               }
            });
         }
@@ -1210,7 +1284,8 @@ async function computeItemMatrixSummaryInner(pkgArray: string[], circArray: stri
     const minObj = minMap.get(groupKey) || { solan: 0, nahan: 0, rampur: 0, rohru: 0 };
     const imcObj = imcMap.get(groupKey) || { solan: 0, nahan: 0, rampur: 0, rohru: 0 };
     const supObj = supplyBilledMap.get(groupKey) || getSupInit();
-    const erecObj = erectionMap.get(groupKey) || { solan: 0, solan_90: 0, solan_60: 0, solan_30: 0, solan_10: 0, nahan: 0, nahan_90: 0, nahan_60: 0, nahan_30: 0, nahan_10: 0, rampur: 0, rampur_90: 0, rampur_60: 0, rampur_30: 0, rampur_10: 0, rohru: 0, rohru_90: 0, rohru_60: 0, rohru_30: 0, rohru_10: 0 };
+    const erecObj = erectionMap.get(groupKey) || getErecInit();
+    const contObj = contractorBillMap.get(groupKey) || getContInit();
     const wipConsObj = wipConsumedMap.get(groupKey) || { solan: 0, nahan: 0, rampur: 0, rohru: 0 };
     const wipReqObj = wipRequiredMap.get(groupKey) || { solan: 0, nahan: 0, rampur: 0, rohru: 0 };
 
@@ -1364,14 +1439,26 @@ async function computeItemMatrixSummaryInner(pkgArray: string[], circArray: stri
       supplyBilledRampur_10: supObj.rampur_10,
       supplyBilledRohru_10: supObj.rohru_10,
 
-      // Flat Supply Billed Amounts
+      // Flat Supply Billed Amounts & Milestones
+      supplyBilled_60: supObj.total_60 || ((supObj.solan_60 || 0) + (supObj.nahan_60 || 0) + (supObj.rampur_60 || 0) + (supObj.rohru_60 || 0)),
+      supplyBilled_30: supObj.total_30 || ((supObj.solan_30 || 0) + (supObj.nahan_30 || 0) + (supObj.rampur_30 || 0) + (supObj.rohru_30 || 0)),
+      supplyBilled_10: supObj.total_10 || ((supObj.solan_10 || 0) + (supObj.nahan_10 || 0) + (supObj.rampur_10 || 0) + (supObj.rohru_10 || 0)),
+      supplyBilledAmount_60: supObj.total_60_amt || ((supObj.solan_60_amt || 0) + (supObj.nahan_60_amt || 0) + (supObj.rampur_60_amt || 0) + (supObj.rohru_60_amt || 0)),
+      supplyBilledAmount_30: supObj.total_30_amt || ((supObj.solan_30_amt || 0) + (supObj.nahan_30_amt || 0) + (supObj.rampur_30_amt || 0) + (supObj.rohru_30_amt || 0)),
+      supplyBilledAmount_10: supObj.total_10_amt || ((supObj.solan_10_amt || 0) + (supObj.nahan_10_amt || 0) + (supObj.rampur_10_amt || 0) + (supObj.rohru_10_amt || 0)),
       supplyBilledAmountNahan: supObj.nahan_amt,
       supplyBilledAmountSolan: supObj.solan_amt,
       supplyBilledAmountRampur: supObj.rampur_amt,
       supplyBilledAmountRohru: supObj.rohru_amt,
-      supplyBilledAmount: (supObj.solan_amt || 0) + (supObj.nahan_amt || 0) + (supObj.rampur_amt || 0) + (supObj.rohru_amt || 0) || (((supObj.solan || 0) + (supObj.nahan || 0) + (supObj.rampur || 0) + (supObj.rohru || 0)) * (grp.rate || 0)),
+      supplyBilledAmount: supObj.total_amt || ((supObj.solan_amt || 0) + (supObj.nahan_amt || 0) + (supObj.rampur_amt || 0) + (supObj.rohru_amt || 0)),
 
       // Flat Erection Billed
+      erectionBilled_90: erecObj.total_90 || ((erecObj.solan_90 || 0) + (erecObj.nahan_90 || 0) + (erecObj.rampur_90 || 0) + (erecObj.rohru_90 || 0)),
+      erectionBilled_10: erecObj.total_10 || ((erecObj.solan_10 || 0) + (erecObj.nahan_10 || 0) + (erecObj.rampur_10 || 0) + (erecObj.rohru_10 || 0)),
+      erectionBilledAmount_90: erecObj.total_90_amt || ((erecObj.solan_90_amt || 0) + (erecObj.nahan_90_amt || 0) + (erecObj.rampur_90_amt || 0) + (erecObj.rohru_90_amt || 0)),
+      erectionBilledAmount_10: erecObj.total_10_amt || ((erecObj.solan_10_amt || 0) + (erecObj.nahan_10_amt || 0) + (erecObj.rampur_10_amt || 0) + (erecObj.rohru_10_amt || 0)),
+      erectionBilledAmount: erecObj.total_amt || ((erecObj.solan_amt || 0) + (erecObj.nahan_amt || 0) + (erecObj.rampur_amt || 0) + (erecObj.rohru_amt || 0)),
+
       erectionBilledNahan: erecObj.nahan,
       erectionBilledSolan: erecObj.solan,
       erectionBilledRampur: erecObj.rampur,
@@ -1386,6 +1473,10 @@ async function computeItemMatrixSummaryInner(pkgArray: string[], circArray: stri
       erectionBilledSolan_10: erecObj.solan_10,
       erectionBilledRampur_10: erecObj.rampur_10,
       erectionBilledRohru_10: erecObj.rohru_10,
+
+      // Contractor Bills
+      contractorBilledQty: contObj.total_qty || ((contObj.solan || 0) + (contObj.nahan || 0) + (contObj.rampur || 0) + (contObj.rohru || 0)),
+      contractorBilledAmount: contObj.total_amt || ((contObj.solan_amt || 0) + (contObj.nahan_amt || 0) + (contObj.rampur_amt || 0) + (contObj.rohru_amt || 0)),
 
       // Flat WIP Consumed
       wipConsumedNahan: wipConsObj.nahan,

@@ -59,19 +59,34 @@ export default function NewContractorBill() {
       const jmcs = availableJmcs.filter(j => selectedJmcIds.includes(String(j._id)));
       jmcs.forEach(jmc => {
         if (jmc && jmc.items) {
-        jmc.items.forEach((it: any) => {
-          if (it.itemId && typeof it.itemId === 'object') {
-            if (!allItemsMap.has(String(it.itemId._id))) {
-              allItemsMap.set(String(it.itemId._id), it.itemId);
+          jmc.items.forEach((it: any) => {
+            if (it.itemId && typeof it.itemId === 'object') {
+              if (!allItemsMap.has(String(it.itemId._id))) {
+                allItemsMap.set(String(it.itemId._id), it.itemId);
+              }
+            } else if (it.itemId && typeof it.itemId === 'string') {
+              if (!allItemsMap.has(it.itemId)) {
+                allItemsMap.set(it.itemId, {
+                  _id: it.itemId,
+                  itemName: it.description || '',
+                  activity: it.activity || '',
+                  dynamicData: {
+                    itemName: it.description || '',
+                    tempCode: it.tempCode || '',
+                    loaSrNo: it.loaSrNo || it.loaSerialNo || '',
+                    activity: it.activity || '',
+                    unit: it.unit || ''
+                  }
+                });
+              }
             }
-          }
-        });
-      }
+          });
+        }
       });
     }
     
     return Array.from(allItemsMap.values());
-  }, [availableItems, availableJmcs, selectedJmcId]);
+  }, [availableItems, availableJmcs, selectedJmcIds]);
 
   const uniqueActivities = useMemo(() => {
     const activities = new Set<string>();
@@ -87,16 +102,16 @@ export default function NewContractorBill() {
       const jmcs = availableJmcs.filter(j => selectedJmcIds.includes(String(j._id)));
       jmcs.forEach(jmc => {
         if (jmc && jmc.items) {
-        jmc.items.forEach((item: any) => {
-          const act = item.activity || (typeof item.itemId === 'object' ? item.itemId.dynamicData?.activity : '');
-          if (act) activities.add(act);
-        });
-      }
+          jmc.items.forEach((item: any) => {
+            const act = item.activity || (typeof item.itemId === 'object' ? item.itemId.dynamicData?.activity : '');
+            if (act) activities.add(act);
+          });
+        }
       });
     }
     
     return Array.from(activities).sort();
-  }, [availableItems, selectedJmcId, availableJmcs]);
+  }, [availableItems, selectedJmcIds, availableJmcs, combinedItems]);
 
   useEffect(() => {
     api.get('/contractors').then(res => {
@@ -169,17 +184,36 @@ export default function NewContractorBill() {
   useEffect(() => {
     const map: Record<string, number> = {};
     availableJmcs.forEach((jmc: any) => {
-      if (jmc.status === 'Approved' && jmc.items) {
-        if (selectedJmcIds.length > 0 && !selectedJmcIds.includes(String(jmc._id))) return;
+      // Include any JMC that is selected or active (not rejected/cancelled)
+      const isSelected = selectedJmcIds.includes(String(jmc._id));
+      const isAllowedStatus = jmc.status !== 'Rejected' && jmc.status !== 'Cancelled';
+      if ((isSelected || isAllowedStatus) && jmc.items) {
+        if (selectedJmcIds.length > 0 && !isSelected) return;
         
         jmc.items.forEach((item: any) => {
-          if (item.itemId) {
-            const tc = String(item.tempCode || (typeof item.itemId === 'object' ? (item.itemId.dynamicData?.tempCode || '') : '')).trim();
-            const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId.dynamicData?.loaSrNo || item.itemId.dynamicData?.sku || item.itemId.loaSrNo || item.itemId.loaSerialNo || '') : '')).trim();
-            const key = `${tc}_${loaNo}`;
-            if (key !== '_') {
-              if (!map[key]) map[key] = 0;
-              map[key] += (Number(item.approvedQty) || Number(item.claimedQty) || 0);
+          if (item.itemId || item.tempCode) {
+            const tc = String(item.tempCode || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.tempCode || '') : '')).trim();
+            const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.loaSrNo || item.itemId?.dynamicData?.sku || item.itemId?.loaSrNo || item.itemId?.loaSerialNo || '') : '')).trim();
+            const act = String(item.activity || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.activity || '') : '')).trim();
+            const q = Number(item.approvedQty) || Number(item.claimedQty) || 0;
+            const itemIdStr = String(typeof item.itemId === 'object' ? item.itemId?._id : (item.itemId || '')).trim();
+            
+            const simpleKey = `${tc}_${loaNo}`;
+            const actKey = `${tc}_${loaNo}_${act}`;
+            const comboKey = `${act}___${tc}___${loaNo}`;
+
+            if (simpleKey !== '_') {
+              map[simpleKey] = (map[simpleKey] || 0) + q;
+              if (act) {
+                map[actKey] = (map[actKey] || 0) + q;
+                map[comboKey] = (map[comboKey] || 0) + q;
+              }
+            }
+            if (itemIdStr) {
+              map[itemIdStr] = (map[itemIdStr] || 0) + q;
+              if (act) {
+                map[`${itemIdStr}_${act}`] = (map[`${itemIdStr}_${act}`] || 0) + q;
+              }
             }
           }
         });
@@ -192,25 +226,37 @@ export default function NewContractorBill() {
 
   useEffect(() => {
     if (contractorId) {
-      let query = `/contractor-billing/invoices?contractorId=${contractorId}`;
-      if (selectedJmcId) {
-        query += `&jmcId=${selectedJmcId}`;
-      }
-      api.get(query).then(res => {
+      api.get(`/contractor-billing/invoices?contractorId=${contractorId}`).then(res => {
         const arr = res.data?.data?.data || res.data?.data || res.data || [];
         const invoices = Array.isArray(arr) ? arr : (arr.invoices && Array.isArray(arr.invoices) ? arr.invoices : []);
         setContractorInvoices(invoices);
         const map: Record<string, number> = {};
         
         invoices.forEach((inv: any) => {
-          if (inv.status !== 'Rejected' && inv.lineItems) {
+          if (inv.status !== 'Rejected' && inv.status !== 'Cancelled' && inv.lineItems) {
             inv.lineItems.forEach((item: any) => {
-              if (item.itemId && (inv.stage === '90%' || inv.stage === '100%')) {
-                const tc = String(item.tempCode || (typeof item.itemId === 'object' ? (item.itemId.dynamicData?.tempCode || '') : '')).trim();
-                const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId.dynamicData?.loaSrNo || item.itemId.dynamicData?.sku || item.itemId.loaSrNo || item.itemId.loaSerialNo || '') : '')).trim();
-                const key = `${tc}_${loaNo}`;
-                if (!map[key]) map[key] = 0;
-                map[key] += (item.jmcDoneQty || 0);
+              const tc = String(item.tempCode || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.tempCode || '') : '')).trim();
+              const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.loaSrNo || item.itemId?.dynamicData?.sku || item.itemId?.loaSrNo || item.itemId?.loaSerialNo || '') : '')).trim();
+              const act = String(item.activity || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.activity || '') : '')).trim();
+              const q = Number(item.erectedQty !== undefined && item.erectedQty !== null ? item.erectedQty : item.jmcDoneQty) || 0;
+              const itemIdStr = String(typeof item.itemId === 'object' ? item.itemId?._id : (item.itemId || '')).trim();
+              
+              const simpleKey = `${tc}_${loaNo}`;
+              const actKey = `${tc}_${loaNo}_${act}`;
+              const comboKey = `${act}___${tc}___${loaNo}`;
+
+              if (simpleKey !== '_') {
+                map[simpleKey] = (map[simpleKey] || 0) + q;
+                if (act) {
+                  map[actKey] = (map[actKey] || 0) + q;
+                  map[comboKey] = (map[comboKey] || 0) + q;
+                }
+              }
+              if (itemIdStr) {
+                map[itemIdStr] = (map[itemIdStr] || 0) + q;
+                if (act) {
+                  map[`${itemIdStr}_${act}`] = (map[`${itemIdStr}_${act}`] || 0) + q;
+                }
               }
             });
           }
@@ -221,7 +267,40 @@ export default function NewContractorBill() {
       setContractorInvoices([]);
       setPrevBilledJmcMap({});
     }
-  }, [contractorId, selectedJmcId]);
+  }, [contractorId]);
+
+  const getAvailableJmcQty = (item: any) => {
+    const tc = String(item.tempCode || (typeof item.itemId === 'object' ? item.itemId?.dynamicData?.tempCode : '') || '').trim();
+    const loaNo = String(item.loaSerialNo || item.loaSrNo || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.loaSrNo || item.itemId?.dynamicData?.sku) : '') || '').trim();
+    const act = String(item.activity || (typeof item.itemId === 'object' ? item.itemId?.dynamicData?.activity : '') || '').trim();
+    const idStr = String(typeof item.itemId === 'object' ? item.itemId?._id : (item.itemId || '')).trim();
+
+    const keys = [
+      `${act}___${tc}___${loaNo}`,
+      `${tc}_${loaNo}_${act}`,
+      idStr && act ? `${idStr}_${act}` : '',
+      `${tc}_${loaNo}`,
+      idStr
+    ].filter(Boolean);
+
+    let totalJmc = 0;
+    for (const k of keys) {
+      if (jmcItemMap[k] !== undefined) {
+        totalJmc = jmcItemMap[k];
+        break;
+      }
+    }
+
+    let billed = 0;
+    for (const k of keys) {
+      if (prevBilledJmcMap[k] !== undefined) {
+        billed = prevBilledJmcMap[k];
+        break;
+      }
+    }
+
+    return Math.max(0, totalJmc - billed);
+  };
 
   useEffect(() => {
     let pkg = user?.assignedPackage;
@@ -252,15 +331,28 @@ export default function NewContractorBill() {
       jmcs.forEach(jmc => {
         if (jmc.items) {
           jmc.items.forEach((item: any) => {
-            const tc = String(item.tempCode || (typeof item.itemId === 'object' ? item.itemId.dynamicData?.tempCode : '')).trim();
-            const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId.dynamicData?.loaSrNo || item.itemId.dynamicData?.sku) : '')).trim();
-            const key = `${tc}_${loaNo}`;
+            const tc = String(item.tempCode || (typeof item.itemId === 'object' ? item.itemId?.dynamicData?.tempCode : '') || '').trim();
+            const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.loaSrNo || item.itemId?.dynamicData?.sku) : '') || '').trim();
+            const act = String(item.activity || (typeof item.itemId === 'object' ? item.itemId?.dynamicData?.activity : '') || '').trim();
+            const key = `${act}___${tc}___${loaNo}`;
+
+            const q = Number(item.approvedQty) || Number(item.claimedQty) || 0;
+
             if (!combinedJmcItemsMap.has(key)) {
-              combinedJmcItemsMap.set(key, { ...item, _sourceJmcNo: jmc.jmcNumber });
+              combinedJmcItemsMap.set(key, { 
+                ...item, 
+                activity: act,
+                tempCode: tc,
+                loaSerialNo: loaNo,
+                loaSrNo: loaNo,
+                _sourceJmcNos: jmc.jmcNumber ? [jmc.jmcNumber] : [],
+                _totalClaimed: q
+              });
             } else {
               const existing = combinedJmcItemsMap.get(key);
-              if (jmc.jmcNumber && !existing._sourceJmcNo?.includes(jmc.jmcNumber)) {
-                existing._sourceJmcNo = existing._sourceJmcNo ? `${existing._sourceJmcNo}, ${jmc.jmcNumber}` : jmc.jmcNumber;
+              existing._totalClaimed = (existing._totalClaimed || 0) + q;
+              if (jmc.jmcNumber && !existing._sourceJmcNos.includes(jmc.jmcNumber)) {
+                existing._sourceJmcNos.push(jmc.jmcNumber);
               }
             }
           });
@@ -268,38 +360,48 @@ export default function NewContractorBill() {
       });
       
       if (combinedJmcItemsMap.size > 0) {
-        const newItems = Array.from(combinedJmcItemsMap.values()).map((item: any) => {
-          const tc = String(item.tempCode || (typeof item.itemId === 'object' ? item.itemId.dynamicData?.tempCode : '')).trim();
-          const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId.dynamicData?.loaSrNo || item.itemId.dynamicData?.sku) : '')).trim();
-          const key = `${tc}_${loaNo}`;
+        // Reorder by activity so all items of the same activity appear together
+        const sortedItems = Array.from(combinedJmcItemsMap.values()).sort((a, b) => {
+          const actA = a.activity || '';
+          const actB = b.activity || '';
+          if (actA !== actB) return actA.localeCompare(actB);
+          const tcA = Number(a.tempCode) || 0;
+          const tcB = Number(b.tempCode) || 0;
+          return tcA - tcB;
+        });
+
+        const newItems = sortedItems.map((item: any) => {
+          const tc = item.tempCode;
+          const loaNo = item.loaSerialNo;
+          const simpleKey = `${tc}_${loaNo}`;
           
-          const maxQty = Math.max(0, (jmcItemMap[key] || 0) - (prevBilledJmcMap[key] || 0));
+          const maxQty = getAvailableJmcQty(item);
+          const displayQty = Number(maxQty.toFixed(4));
           
-          const act = item.activity || (typeof item.itemId === 'object' ? item.itemId.dynamicData?.activity : '');
-          const itemName = item.description || (typeof item.itemId === 'object' ? (item.itemId.dynamicData?.itemName || item.itemId.dynamicData?.description || item.itemId.itemName) : '');
-          const unit = item.unit || (typeof item.itemId === 'object' ? item.itemId.dynamicData?.unit : '');
+          const act = item.activity;
+          const itemName = item.description || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.itemName || item.itemId?.dynamicData?.description || item.itemId?.itemName) : '');
           
-          const woRate = woItemMap[key]?.rate;
-          const finalRate = typeof woRate === 'number' && woRate > 0 ? woRate : (item.rate || 0);
+          // Contractor Bill MUST NEVER fetch rate from master item erection rate or boq rate!
+          const woRate = woItemMap[simpleKey]?.rate;
+          const finalRate = typeof woRate === 'number' && woRate > 0 ? woRate : 0;
           
           return {
-            itemId: typeof item.itemId === 'object' ? item.itemId._id : item.itemId,
+            itemId: typeof item.itemId === 'object' ? item.itemId?._id : item.itemId,
             activity: act || "",
             description: itemName || "",
             rate: finalRate || 0,
-            jmcDoneQty: maxQty,
-            erectedQty: maxQty,
+            jmcDoneQty: displayQty,
+            erectedQty: displayQty,
             gstRate: 18,
             tempCode: tc || "",
             loaSerialNo: loaNo || "",
             loaQty: item.totalLoaQty || 0,
-            woQty: woItemMap[key]?.woQty || 0,
-            woAmount: (woItemMap[key]?.woQty || 0) * (finalRate || 0),
-            _sourceJmcNo: item._sourceJmcNo
+            woQty: woItemMap[simpleKey]?.woQty || 0,
+            woAmount: (woItemMap[simpleKey]?.woQty || 0) * (finalRate || 0),
+            _sourceJmcNo: item._sourceJmcNos?.join(', ') || ''
           };
         });
         
-        // Filter out items that have 0 maxQty if we want, or keep them. Let's keep them so the user sees everything but 0 qty.
         setLineItems(newItems);
       }
     } else if (billingCategory === 'Contractor Bill' && selectedJmcIds.length === 0) {
@@ -320,7 +422,10 @@ export default function NewContractorBill() {
         gstRate: 18,
         tempCode: '',
         loaSerialNo: '',
-        loaQty: 0, woQty: 0, woAmount: 0 }
+        loaQty: 0,
+        woQty: 0,
+        woAmount: 0
+      }
     ]);
   };
 
@@ -334,8 +439,8 @@ export default function NewContractorBill() {
     const newItems = [...lineItems];
 
     if (field === 'jmcDoneQty') {
-      const maxQty = Math.max(0, (jmcItemMap[newItems[index].itemId] || 0) - (prevBilledJmcMap[newItems[index].itemId] || 0));
-      if (value > maxQty) {
+      const maxQty = getAvailableJmcQty(newItems[index]);
+      if (Number(value) > maxQty && maxQty > 0) {
         toast.error(`Cannot exceed available JMC Quantity (${maxQty})`);
         value = maxQty;
       }
@@ -348,79 +453,179 @@ export default function NewContractorBill() {
 
     if (field === 'activity') {
       if (value) {
-        const matchingItems = availableItems.filter(ai => (ai.dynamicData?.activity || ai.activity || '') === value);
-        if (matchingItems.length > 0) {
-          const first = matchingItems[0];
-          const firstTc = String(first.dynamicData?.tempCode || first.tempCode || '').trim();
-          const firstLoa = String(first.dynamicData?.loaSrNo || first.dynamicData?.sku || first.loaSrNo || first.loaSerialNo || '').trim();
-          const firstKey = `${firstTc}_${firstLoa}`;
+        // First check if the selected JMCs have items for this activity
+        const jmcs = availableJmcs.filter(j => selectedJmcIds.includes(String(j._id)));
+        const jmcActivityItemsMap = new Map<string, any>();
 
-          newItems[index].itemId = first._id;
-          newItems[index].description = first.dynamicData?.itemName || first.dynamicData?.description || first.itemName || '';
-          newItems[index].rate = woItemMap[firstKey]?.rate > 0 ? woItemMap[firstKey].rate : 0;
-          newItems[index].tempCode = first.dynamicData?.tempCode || '';
-          newItems[index].loaSerialNo = first.dynamicData?.loaSrNo || first.dynamicData?.loaSerialNo || '';
-          newItems[index].loaQty = first.dynamicData?.[circleKey] || first.dynamicData?.loaQuantity || 0;
-          
-          const additionalRows = matchingItems.slice(1).map(ai => {
-            const tc = String(ai.dynamicData?.tempCode || ai.tempCode || '').trim();
-            const loaNo = String(ai.dynamicData?.loaSrNo || ai.dynamicData?.sku || ai.loaSrNo || ai.loaSerialNo || '').trim();
-            const key = `${tc}_${loaNo}`;
+        jmcs.forEach(jmc => {
+          (jmc.items || []).forEach((item: any) => {
+            const act = String(item.activity || (typeof item.itemId === 'object' ? item.itemId?.dynamicData?.activity : '') || '').trim();
+            if (act === value) {
+              const tc = String(item.tempCode || (typeof item.itemId === 'object' ? item.itemId?.dynamicData?.tempCode : '') || '').trim();
+              const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.loaSrNo || item.itemId?.dynamicData?.sku) : '') || '').trim();
+              const key = `${tc}_${loaNo}`;
+              const q = Number(item.approvedQty) || Number(item.claimedQty) || 0;
+
+              if (!jmcActivityItemsMap.has(key)) {
+                jmcActivityItemsMap.set(key, {
+                  ...item,
+                  activity: act,
+                  tempCode: tc,
+                  loaSerialNo: loaNo,
+                  _sourceJmcNos: jmc.jmcNumber ? [jmc.jmcNumber] : [],
+                  _totalClaimed: q
+                });
+              } else {
+                const ex = jmcActivityItemsMap.get(key);
+                ex._totalClaimed = (ex._totalClaimed || 0) + q;
+                if (jmc.jmcNumber && !ex._sourceJmcNos.includes(jmc.jmcNumber)) {
+                  ex._sourceJmcNos.push(jmc.jmcNumber);
+                }
+              }
+            }
+          });
+        });
+
+        if (jmcActivityItemsMap.size > 0) {
+          const actItems = Array.from(jmcActivityItemsMap.values());
+          const first = actItems[0];
+          const firstSimpleKey = `${first.tempCode}_${first.loaSerialNo}`;
+          const firstMax = getAvailableJmcQty(first);
+          const firstWoRate = woItemMap[firstSimpleKey]?.rate > 0 ? woItemMap[firstSimpleKey].rate : 0;
+
+          newItems[index] = {
+            ...newItems[index],
+            itemId: typeof first.itemId === 'object' ? first.itemId?._id : first.itemId,
+            activity: value,
+            description: first.description || (typeof first.itemId === 'object' ? (first.itemId?.dynamicData?.itemName || first.itemId?.dynamicData?.description) : '') || '',
+            rate: firstWoRate,
+            tempCode: first.tempCode,
+            loaSerialNo: first.loaSerialNo,
+            loaQty: first.totalLoaQty || 0,
+            woQty: woItemMap[firstSimpleKey]?.woQty || 0,
+            woAmount: (woItemMap[firstSimpleKey]?.woQty || 0) * firstWoRate,
+            jmcDoneQty: Number(firstMax.toFixed(4)),
+            erectedQty: Number(firstMax.toFixed(4)),
+            _sourceJmcNo: first._sourceJmcNos?.join(', ') || ''
+          };
+
+          const additionalRows = actItems.slice(1).map(ai => {
+            const simpleKey = `${ai.tempCode}_${ai.loaSerialNo}`;
+            const max = getAvailableJmcQty(ai);
+            const woRate = woItemMap[simpleKey]?.rate > 0 ? woItemMap[simpleKey].rate : 0;
             return {
-              itemId: ai._id,
+              itemId: typeof ai.itemId === 'object' ? ai.itemId?._id : ai.itemId,
               activity: value,
-              description: ai.dynamicData?.itemName || ai.dynamicData?.description || ai.itemName || '',
-              rate: woItemMap[key]?.rate > 0 ? woItemMap[key].rate : 0,
-              jmcDoneQty: Math.round(Math.max(0, (jmcItemMap[key] || 0) - (prevBilledJmcMap[key] || 0))),
-              erectedQty: Math.round(Math.max(0, (jmcItemMap[key] || 0) - (prevBilledJmcMap[key] || 0))),
+              description: ai.description || (typeof ai.itemId === 'object' ? (ai.itemId?.dynamicData?.itemName || ai.itemId?.dynamicData?.description) : '') || '',
+              rate: woRate,
+              tempCode: ai.tempCode,
+              loaSerialNo: ai.loaSerialNo,
+              loaQty: ai.totalLoaQty || 0,
+              woQty: woItemMap[simpleKey]?.woQty || 0,
+              woAmount: (woItemMap[simpleKey]?.woQty || 0) * woRate,
+              jmcDoneQty: Number(max.toFixed(4)),
+              erectedQty: Number(max.toFixed(4)),
               gstRate: newItems[index].gstRate || 18,
-              tempCode: ai.dynamicData?.tempCode || '',
-              loaSerialNo: ai.dynamicData?.loaSrNo || ai.dynamicData?.loaSerialNo || ai.dynamicData?.sku || '',
-              loaQty: ai.dynamicData?.[circleKey] || ai.dynamicData?.loaQuantity || 0,
-              woQty: woItemMap[key]?.woQty || 0,
-              woAmount: (woItemMap[key]?.woQty || 0) * (woItemMap[key]?.rate > 0 ? woItemMap[key].rate : 0)
+              _sourceJmcNo: ai._sourceJmcNos?.join(', ') || ''
             };
           });
-          
-          
-          newItems[index].woQty = woItemMap[firstKey]?.woQty || 0;
-          newItems[index].woAmount = newItems[index].woQty * newItems[index].rate;
-          
-          newItems[index].jmcDoneQty = Math.round(Math.max(0, (jmcItemMap[firstKey] || 0) - (prevBilledJmcMap[firstKey] || 0)));
-          newItems[index].erectedQty = newItems[index].jmcDoneQty;
+
           newItems.splice(index + 1, 0, ...additionalRows);
+        } else {
+          // If not in selected JMCs, lookup in combinedItems/availableItems
+          const matchingItems = combinedItems.filter(ai => (ai.dynamicData?.activity || ai.activity || '') === value);
+          if (matchingItems.length > 0) {
+            const first = matchingItems[0];
+            const firstTc = String(first.dynamicData?.tempCode || first.tempCode || '').trim();
+            const firstLoa = String(first.dynamicData?.loaSrNo || first.dynamicData?.sku || first.loaSrNo || first.loaSerialNo || '').trim();
+            const firstSimpleKey = `${firstTc}_${firstLoa}`;
+            const firstMax = getAvailableJmcQty({ ...first, tempCode: firstTc, loaSerialNo: firstLoa, activity: value });
+            const firstWoRate = woItemMap[firstSimpleKey]?.rate > 0 ? woItemMap[firstSimpleKey].rate : 0;
+
+            newItems[index] = {
+              ...newItems[index],
+              itemId: first._id,
+              activity: value,
+              description: first.dynamicData?.itemName || first.dynamicData?.description || first.itemName || '',
+              rate: firstWoRate,
+              tempCode: firstTc,
+              loaSerialNo: firstLoa,
+              loaQty: first.dynamicData?.[circleKey] || first.dynamicData?.loaQuantity || 0,
+              woQty: woItemMap[firstSimpleKey]?.woQty || 0,
+              woAmount: (woItemMap[firstSimpleKey]?.woQty || 0) * firstWoRate,
+              jmcDoneQty: Number(firstMax.toFixed(4)),
+              erectedQty: Number(firstMax.toFixed(4)),
+              _sourceJmcNo: ''
+            };
+
+            const additionalRows = matchingItems.slice(1).map(ai => {
+              const tc = String(ai.dynamicData?.tempCode || ai.tempCode || '').trim();
+              const loaNo = String(ai.dynamicData?.loaSrNo || ai.dynamicData?.sku || ai.loaSrNo || ai.loaSerialNo || '').trim();
+              const simpleKey = `${tc}_${loaNo}`;
+              const max = getAvailableJmcQty({ ...ai, tempCode: tc, loaSerialNo: loaNo, activity: value });
+              const woRate = woItemMap[simpleKey]?.rate > 0 ? woItemMap[simpleKey].rate : 0;
+              return {
+                itemId: ai._id,
+                activity: value,
+                description: ai.dynamicData?.itemName || ai.dynamicData?.description || ai.itemName || '',
+                rate: woRate,
+                tempCode: tc,
+                loaSerialNo: loaNo,
+                loaQty: ai.dynamicData?.[circleKey] || ai.dynamicData?.loaQuantity || 0,
+                woQty: woItemMap[simpleKey]?.woQty || 0,
+                woAmount: (woItemMap[simpleKey]?.woQty || 0) * woRate,
+                jmcDoneQty: Number(max.toFixed(4)),
+                erectedQty: Number(max.toFixed(4)),
+                gstRate: newItems[index].gstRate || 18,
+                _sourceJmcNo: ''
+              };
+            });
+
+            newItems.splice(index + 1, 0, ...additionalRows);
+          }
         }
       } else {
-        newItems[index].itemId = '';
-        newItems[index].description = '';
-        newItems[index].rate = 0;
-        newItems[index].tempCode = '';
-        newItems[index].loaSerialNo = '';
-        newItems[index].loaQty = 0;
-        newItems[index].jmcDoneQty = 0;
+        newItems[index] = {
+          ...newItems[index],
+          itemId: '',
+          description: '',
+          rate: 0,
+          tempCode: '',
+          loaSerialNo: '',
+          loaQty: 0,
+          woQty: 0,
+          woAmount: 0,
+          jmcDoneQty: 0,
+          erectedQty: 0,
+          _sourceJmcNo: ''
+        };
       }
     }
 
     if (field === 'itemId' && value) {
-      const selectedItem = availableItems.find(i => i._id === value);
+      const selectedItem = combinedItems.find(i => String(i._id) === String(value)) || availableItems.find(i => String(i._id) === String(value));
       if (selectedItem) {
         const tc = String(selectedItem.dynamicData?.tempCode || selectedItem.tempCode || '').trim();
         const loaNo = String(selectedItem.dynamicData?.loaSrNo || selectedItem.dynamicData?.sku || selectedItem.loaSrNo || selectedItem.loaSerialNo || '').trim();
-        const key = `${tc}_${loaNo}`;
+        const act = selectedItem.dynamicData?.activity || selectedItem.activity || newItems[index].activity || '';
+        const simpleKey = `${tc}_${loaNo}`;
+        const max = getAvailableJmcQty({ ...selectedItem, tempCode: tc, loaSerialNo: loaNo, activity: act, itemId: selectedItem._id });
+        const woRate = woItemMap[simpleKey]?.rate > 0 ? woItemMap[simpleKey].rate : 0;
 
-        newItems[index].description = selectedItem.dynamicData?.itemName || selectedItem.dynamicData?.description || selectedItem.itemName || '';
-        newItems[index].rate = woItemMap[key]?.rate > 0 ? woItemMap[key].rate : 0;
-        newItems[index].activity = selectedItem.dynamicData?.activity || selectedItem.activity || '';
-        newItems[index].tempCode = selectedItem.dynamicData?.tempCode || '';
-        newItems[index].loaSerialNo = selectedItem.dynamicData?.loaSrNo || selectedItem.dynamicData?.loaSerialNo || '';
-        
-        newItems[index].loaQty = selectedItem.dynamicData?.[circleKey] || selectedItem.dynamicData?.loaQuantity || 0;
-        newItems[index].woQty = woItemMap[key]?.woQty || 0;
-        newItems[index].woAmount = newItems[index].woQty * newItems[index].rate;
-
-        // 
-        newItems[index].jmcDoneQty = Math.round(Math.max(0, (jmcItemMap[key] || 0) - (prevBilledJmcMap[key] || 0)));
-        newItems[index].erectedQty = newItems[index].jmcDoneQty;
+        newItems[index] = {
+          ...newItems[index],
+          itemId: selectedItem._id,
+          description: selectedItem.dynamicData?.itemName || selectedItem.dynamicData?.description || selectedItem.itemName || '',
+          rate: woRate,
+          activity: act,
+          tempCode: tc,
+          loaSerialNo: loaNo,
+          loaQty: selectedItem.dynamicData?.[circleKey] || selectedItem.dynamicData?.loaQuantity || 0,
+          woQty: woItemMap[simpleKey]?.woQty || 0,
+          woAmount: (woItemMap[simpleKey]?.woQty || 0) * woRate,
+          jmcDoneQty: Number(max.toFixed(4)),
+          erectedQty: Number(max.toFixed(4))
+        };
       }
     }
     setLineItems(newItems);
@@ -444,6 +649,9 @@ export default function NewContractorBill() {
 
     try {
       setLoading(true);
+      const isNonPercent = stage === 'Amount' || stage === 'Advance' || stage === 'Adhoc';
+      const pct = isNonPercent ? 100 : (parseInt(stage) || 100);
+
       const payload = {
         contractorId,
         jmcIds: selectedJmcIds.length > 0 ? selectedJmcIds : undefined,
@@ -455,7 +663,25 @@ export default function NewContractorBill() {
         drawingNumber,
         linkedErectionBillId: linkedErectionBillId || undefined,
         billingCategory,
-        lineItems: lineItems.map(item => ({ ...item, billingCategory: 'JMC Done' }))
+        lineItems: lineItems.map(item => {
+          const qty = Number(item.erectedQty !== undefined && item.erectedQty !== null ? item.erectedQty : item.jmcDoneQty) || 0;
+          const rate = Number(item.rate || 0);
+          const fullBaseAmount = qty * rate;
+          const gstAmount = Number((fullBaseAmount * 0.18).toFixed(2));
+          const taxableBase = Number((fullBaseAmount + gstAmount).toFixed(2));
+          const stageMultiplier = isNonPercent || pct === 100 ? 1 : (pct / 100);
+          const totalAmount = Number((taxableBase * stageMultiplier).toFixed(2));
+
+          return {
+            ...item,
+            billingCategory: 'JMC Done',
+            rate,
+            percentageApplied: pct,
+            baseAmount: fullBaseAmount,
+            gstAmount,
+            totalAmount
+          };
+        })
       };
 
       await createContractorInvoice(payload);
@@ -671,12 +897,12 @@ export default function NewContractorBill() {
                   <th className="px-4 py-3 min-w-[100px]">Rate</th>
                   {globalCategory === 'JMC Done' && (
                     <>
-                      <th className="px-4 py-3 border-x bg-blue-50">JMC Done Qty<br/><span className="text-[10px] text-slate-500 font-normal">90% Release</span></th>
+                      <th className="px-4 py-3 border-x bg-blue-50">JMC Done Qty<br/><span className="text-[10px] text-slate-500 font-normal">{stage ? `${stage} Release` : 'Qty'}</span></th>
                       <th className="px-4 py-3 border-x bg-orange-50">Erected Qty<br/><span className="text-[10px] text-slate-500 font-normal">Editable</span></th>
                     </>
                   )}
                   {globalCategory === 'Erection' && (
-                    <th className="px-4 py-3 border-x bg-orange-50">Erected Qty<br/><span className="text-[10px] text-slate-500 font-normal">Adhoc Release</span></th>
+                    <th className="px-4 py-3 border-x bg-orange-50">Erected Qty<br/><span className="text-[10px] text-slate-500 font-normal">{stage ? `${stage} Release` : 'Adhoc Release'}</span></th>
                   )}
                   <th className="px-4 py-3 whitespace-nowrap">GST %</th>
                   <th className="px-4 py-3">Amount</th>
@@ -686,19 +912,36 @@ export default function NewContractorBill() {
               <tbody>
                 {Object.entries(lineItems.reduce((acc: Record<string, {item: any, idx: number}[]>, item: any, idx: number) => {
                   const act = item.activity || 'Uncategorized Activity';
-                  const jmcStr = item._sourceJmcNo ? ` | JMC No: ${item._sourceJmcNo}` : '';
-                  const groupKey = `${act}${jmcStr}`;
-                  if (!acc[groupKey]) acc[groupKey] = [];
-                  acc[groupKey].push({ item, idx });
+                  if (!acc[act]) acc[act] = [];
+                  acc[act].push({ item, idx });
                   return acc;
-                }, {})).map(([groupKey, group]) => (
-                  <React.Fragment key={groupKey}>
-                    <tr className="bg-indigo-50/50">
-                      <td colSpan={10} className="px-4 py-2 text-sm font-semibold text-indigo-900 border-y border-indigo-100">
-                        {groupKey}
-                      </td>
-                    </tr>
-                    {group.map(({ item, idx }) => (
+                }, {})).map(([actName, group]) => {
+                  const jmcNosSet = new Set<string>();
+                  group.forEach(g => {
+                    if (g.item._sourceJmcNo) {
+                      g.item._sourceJmcNo.split(',').forEach((s: string) => {
+                        const trimmed = s.trim();
+                        if (trimmed) jmcNosSet.add(trimmed);
+                      });
+                    }
+                  });
+                  if (jmcNosSet.size === 0 && selectedJmcIds.length > 0) {
+                    availableJmcs.filter(j => selectedJmcIds.includes(String(j._id))).forEach(j => {
+                      if (j.items?.some((it: any) => (it.activity || (typeof it.itemId === 'object' && it.itemId?.dynamicData?.activity)) === actName)) {
+                        if (j.jmcNumber) jmcNosSet.add(j.jmcNumber);
+                      }
+                    });
+                  }
+                  const jmcBannerText = jmcNosSet.size > 0 ? `${actName} | JMC No: ${Array.from(jmcNosSet).join(', ')}` : actName;
+
+                  return (
+                    <React.Fragment key={actName}>
+                      <tr className="bg-indigo-50/60">
+                        <td colSpan={12} className="px-4 py-2.5 text-sm font-semibold text-indigo-900 border-y border-indigo-100">
+                          {jmcBannerText}
+                        </td>
+                      </tr>
+                      {group.map(({ item, idx }) => (
                       <tr key={idx} className="border-b hover:bg-slate-50">
                     <td className="p-2">
                       <select
@@ -761,17 +1004,14 @@ export default function NewContractorBill() {
                           <div className="flex flex-col gap-1">
                             <Input
                               type="number"
+                              step="any"
                               value={item.jmcDoneQty}
                               onChange={e => handleItemChange(idx, 'jmcDoneQty', Number(e.target.value))}
                               disabled={globalCategory !== 'JMC Done'}
                               className={globalCategory !== 'JMC Done' ? 'bg-slate-100' : ''}
                             />
                             {(() => {
-                              const ai = availableItems.find(a => a._id === item.itemId);
-                              const tc = String(ai?.dynamicData?.tempCode || ai?.tempCode || item.tempCode || '').trim();
-                              const loaNo = String(ai?.dynamicData?.loaSrNo || ai?.dynamicData?.sku || ai?.loaSrNo || ai?.loaSerialNo || item.loaSerialNo || '').trim();
-                              const key = `${tc}_${loaNo}`;
-                              const max = Math.max(0, (jmcItemMap[key] || 0) - (prevBilledJmcMap[key] || 0));
+                              const max = getAvailableJmcQty(item);
                               return <span className="text-[10px] text-slate-500 font-medium">Max: {max}</span>;
                             })()}
                           </div>
@@ -779,6 +1019,7 @@ export default function NewContractorBill() {
                         <td className="p-2 bg-orange-50/30">
                           <Input
                             type="number"
+                            step="any"
                             value={item.erectedQty}
                             onChange={e => handleItemChange(idx, 'erectedQty', Number(e.target.value))}
                           />
@@ -789,6 +1030,7 @@ export default function NewContractorBill() {
                       <td className="p-2 bg-orange-50/30">
                         <Input
                           type="number"
+                          step="any"
                           value={item.erectedQty}
                           onChange={e => handleItemChange(idx, 'erectedQty', Number(e.target.value))}
                         />
@@ -805,8 +1047,9 @@ export default function NewContractorBill() {
                     <td className="p-2 font-bold text-slate-800 whitespace-nowrap">
                       {(() => {
                         const isNonPercent = stage === 'Amount' || stage === 'Advance' || stage === 'Adhoc';
-                        const percentage = isNonPercent ? 100 : (parseInt(stage) || 0);
-                        const qty = globalCategory === 'JMC Done' ? (item.jmcDoneQty || 0) : (item.erectedQty || 0);
+                        const stageNum = parseInt(stage);
+                        const percentage = isNonPercent ? 100 : (!isNaN(stageNum) ? stageNum : 100);
+                        const qty = globalCategory === 'JMC Done' ? Number(item.jmcDoneQty || 0) : Number(item.erectedQty || 0);
                         const fullBaseAmt = (qty > 0 && item.rate > 0) ? (qty * item.rate) : Number(item.baseAmount || 0);
                         
                         // Rule: GST is strictly 18% of the total 100% Base Price
@@ -814,10 +1057,15 @@ export default function NewContractorBill() {
                         const gstAmt = fullBaseAmt * (gstRate / 100);
                         // Rule: Taxable Base = Base Price + GST (100%), Total = Stage % of Taxable Base
                         const taxableBase = fullBaseAmt + gstAmt;
-                        const stageMultiplier = isNonPercent || percentage === 100 ? 1 : (percentage / 100);
+                        const stageMultiplier = percentage / 100;
                         const totalAmt = taxableBase * stageMultiplier;
                         
-                        return `₹${totalAmt.toFixed(2)}`;
+                        return (
+                          <div>
+                            <span>₹{totalAmt.toFixed(2)}</span>
+                            {!stage && <span className="block text-[10px] text-amber-600 font-normal">(100% Preview)</span>}
+                          </div>
+                        );
                       })()}
                     </td>
                     <td className="p-2 text-center">
@@ -828,29 +1076,31 @@ export default function NewContractorBill() {
                   </tr>
                     ))}
                   </React.Fragment>
-                ))}
+                );
+              })}
                 {lineItems.length === 0 && (
                   <tr>
-                    <td colSpan={11} className="p-8 text-center text-slate-500">
+                    <td colSpan={12} className="p-8 text-center text-slate-500">
                       No items added yet. Click 'Add Item' to start.
                     </td>
                   </tr>
                 )}
                 {lineItems.length > 0 && (
                   <tr className="bg-indigo-50/50 font-bold border-t-2 border-indigo-100">
-                    <td colSpan={8} className="p-4 text-right text-indigo-900 uppercase tracking-wider text-xs">
-                      Grand Total (at {stage || '100%'} Stage)
+                    <td colSpan={10} className="p-4 text-right text-indigo-900 uppercase tracking-wider text-xs">
+                      Grand Total ({stage ? `${stage} Stage` : '100% Preview'})
                     </td>
                     <td className="p-4 text-indigo-700 whitespace-nowrap text-lg">
                       ₹{lineItems.reduce((acc, item) => {
                         const isNonPercent = stage === 'Amount' || stage === 'Advance' || stage === 'Adhoc';
-                        const percentage = isNonPercent ? 100 : (parseInt(stage) || 0);
-                        const qty = globalCategory === 'JMC Done' ? (item.jmcDoneQty || 0) : (item.erectedQty || 0);
+                        const stageNum = parseInt(stage);
+                        const percentage = isNonPercent ? 100 : (!isNaN(stageNum) ? stageNum : 100);
+                        const qty = globalCategory === 'JMC Done' ? Number(item.jmcDoneQty || 0) : Number(item.erectedQty || 0);
                         const fullBaseAmt = (qty > 0 && item.rate > 0) ? (qty * item.rate) : Number(item.baseAmount || 0);
                         const gstRate = item.gstRate !== undefined ? item.gstRate : 18;
                         const gstAmt = fullBaseAmt * (gstRate / 100);
                         const taxableBase = fullBaseAmt + gstAmt;
-                        const stageMultiplier = isNonPercent || percentage === 100 ? 1 : (percentage / 100);
+                        const stageMultiplier = percentage / 100;
                         return acc + (taxableBase * stageMultiplier);
                       }, 0).toFixed(2)}
                     </td>

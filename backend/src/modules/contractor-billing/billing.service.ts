@@ -110,21 +110,27 @@ export const createInvoiceService = async (data: any, user: any) => {
     // Validate quantities against JMC/MHROV if linked
     if (jmcIds && jmcIds.length > 0 && dbJmcs.length > 0) {
       let found = false;
+      let maxJmcQty = 0;
       dbJmcs.forEach(dbJmc => {
-        const dbItem = dbJmc.items.find((i: any) => i.itemId?.toString() === item.itemId?.toString());
+        const dbItem = dbJmc.items?.find((i: any) => 
+          (i.itemId && item.itemId && i.itemId.toString() === item.itemId.toString()) ||
+          (i.tempCode && item.tempCode && String(i.tempCode).trim() === String(item.tempCode).trim() &&
+           String(i.loaSerialNo || i.loaSrNo || '').trim() === String(item.loaSerialNo || item.loaSrNo || '').trim())
+        );
         if (dbItem) {
           found = true;
-          authoritativeQty += Number(dbItem.approvedQty || dbItem.claimedQty || 0);
+          maxJmcQty += Number(dbItem.approvedQty || dbItem.claimedQty || 0);
         }
       });
-      if (!found) throw new ApiError(400, `Item ${item.itemId} not found in any linked JMC`);
+      const userQty = Number(item.erectedQty !== undefined && item.erectedQty !== null && item.erectedQty > 0 ? item.erectedQty : item.jmcDoneQty);
+      authoritativeQty = userQty > 0 ? userQty : maxJmcQty;
     } else if (mhrovId && dbMhrov) {
       const dbItem = dbMhrov.items?.find((i: any) => i.itemId?.toString() === item.itemId?.toString());
       if (!dbItem) throw new ApiError(400, `Item ${item.itemId} not found in linked MHROV`);
       authoritativeQty = Number(dbItem.mhrovDoneQty || 0);
     } else {
       // Direct bill or bulk upload: take whichever positive quantity was provided
-      authoritativeQty = Number(item.jmcDoneQty || item.erectedQty || item.qty || 0);
+      authoritativeQty = Number(item.erectedQty || item.jmcDoneQty || item.qty || 0);
     }
 
     const itemRate = Number(item.rate || 0);
@@ -295,20 +301,26 @@ export const updateInvoiceService = async (id: string, data: any, user: any) => 
 
     if (invoice.jmcIds && invoice.jmcIds.length > 0 && dbJmcs.length > 0) {
       let found = false;
+      let maxJmcQty = 0;
       dbJmcs.forEach(dbJmc => {
-        const dbItem = dbJmc.items.find((i: any) => i.itemId?.toString() === item.itemId?.toString());
+        const dbItem = dbJmc.items?.find((i: any) => 
+          (i.itemId && item.itemId && i.itemId.toString() === item.itemId.toString()) ||
+          (i.tempCode && item.tempCode && String(i.tempCode).trim() === String(item.tempCode).trim() &&
+           String(i.loaSerialNo || i.loaSrNo || '').trim() === String(item.loaSerialNo || item.loaSrNo || '').trim())
+        );
         if (dbItem) {
           found = true;
-          authoritativeQty += Number(dbItem.approvedQty || dbItem.claimedQty || 0);
+          maxJmcQty += Number(dbItem.approvedQty || dbItem.claimedQty || 0);
         }
       });
-      if (!found) throw new ApiError(400, `Item ${item.itemId} not found in any linked JMC`);
+      const userQty = Number(item.erectedQty !== undefined && item.erectedQty !== null && item.erectedQty > 0 ? item.erectedQty : item.jmcDoneQty);
+      authoritativeQty = userQty > 0 ? userQty : maxJmcQty;
     } else if (invoice.mhrovId && dbMhrov) {
       const dbItem = dbMhrov.items?.find((i: any) => i.itemId?.toString() === item.itemId?.toString());
       if (!dbItem) throw new ApiError(400, `Item ${item.itemId} not found in linked MHROV`);
       authoritativeQty = Number(dbItem.mhrovDoneQty || 0);
     } else {
-      authoritativeQty = Number(item.jmcDoneQty || item.erectedQty || item.qty || 0);
+      authoritativeQty = Number(item.erectedQty || item.jmcDoneQty || item.qty || 0);
     }
 
     const itemRate = Number(item.rate || 0);

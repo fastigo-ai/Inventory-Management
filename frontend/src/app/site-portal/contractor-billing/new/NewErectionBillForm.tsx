@@ -56,14 +56,26 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
 
   // Fetch Supply Bills
   useEffect(() => {
-    if (stage === '90%') {
-      api.get('/client-billing?limit=5000').then(res => {
-        const bills = res.data?.data?.data || res.data?.data || [];
-        const supply60 = bills.filter((b: any) => b.stage === '60%' && b.status !== 'Rejected');
-        setSupplyBills(supply60);
-      }).catch(console.error);
-    }
-  }, [stage]);
+    api.get('/client-billing?limit=5000').then(res => {
+      const raw = res.data?.data?.data || res.data?.data || [];
+      const bills = Array.isArray(raw) ? raw : [];
+      const supply60 = bills.filter((b: any) => b.stage === '60%' && b.status !== 'Rejected');
+      
+      // Sort bills: matching circle first, then natural order by raBillNo
+      supply60.sort((a: any, b: any) => {
+        const aCircleMatch = targetCircle && a.circle && a.circle.toLowerCase() === targetCircle.toLowerCase() ? 0 : 1;
+        const bCircleMatch = targetCircle && b.circle && b.circle.toLowerCase() === targetCircle.toLowerCase() ? 0 : 1;
+        if (aCircleMatch !== bCircleMatch) return aCircleMatch - bCircleMatch;
+        
+        const numA = parseInt((a.raBillNo || '').replace(/\D/g, '')) || 0;
+        const numB = parseInt((b.raBillNo || '').replace(/\D/g, '')) || 0;
+        if (numA !== numB) return numA - numB;
+        return (a.raBillNo || '').localeCompare(b.raBillNo || '');
+      });
+
+      setSupplyBills(supply60);
+    }).catch(console.error);
+  }, [targetCircle]);
 
   // Fetch Divisions dynamically from JMCs based on user assigned Circle
   useEffect(() => {
@@ -417,9 +429,25 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
                     onChange={(e) => setLinkedSupplyBillId(e.target.value)}
                   >
                     <option value="">Select Supply Bill</option>
-                    {supplyBills.map(b => (
-                      <option key={b._id} value={b._id}>{b.invoiceNumber} - ₹{b.grandTotal}</option>
-                    ))}
+                    {supplyBills.map((b: any) => {
+                      const billNo = b.raBillNo || b.invoiceNumber || b.billNumber || 'Supply 60% Bill';
+                      const totalAmt = Number(
+                        b.grandTotal ||
+                        b.totalAmount ||
+                        b.totalGrossAmount ||
+                        (Array.isArray(b.items)
+                          ? b.items.reduce((s: number, it: any) => s + (Number(it.totalAmount) || 0) + (Number(it.gstAmount) || 0), 0)
+                          : 0)
+                      );
+                      const amountStr = totalAmt > 0 ? ` — ₹${totalAmt.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '';
+                      const circleStr = b.circle ? ` (${b.circle}${b.package ? ` / ${b.package}` : ''})` : '';
+
+                      return (
+                        <option key={b._id} value={b._id}>
+                          {billNo}{circleStr}{amountStr}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
               )}

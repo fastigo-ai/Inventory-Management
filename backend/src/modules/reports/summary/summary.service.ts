@@ -1416,11 +1416,9 @@ export class SummaryService {
             if (!item || !item._id) continue;
             let itemIdStr = '';
             let circ = '';
-            let tc = '';
             if (typeof item._id === 'object' && item._id !== null) {
               if (item._id.itemId) itemIdStr = item._id.itemId.toString();
               if (item._id.circle) circ = normalizeCircle(String(item._id.circle));
-              if (item._id.tempCode) tc = String(item._id.tempCode).trim().toLowerCase();
             } else {
               itemIdStr = item._id.toString();
             }
@@ -1434,19 +1432,6 @@ export class SummaryService {
                   for (const [k, v] of Object.entries(item)) {
                     if (k !== '_id' && typeof v === 'number') {
                       exCirc[k] = (exCirc[k] || 0) + v;
-                    }
-                  }
-                }
-                if (tc) {
-                  const tcKey = `tc_${tc}_${circ.toLowerCase()}`;
-                  const exTc = m.get(tcKey);
-                  if (!exTc) {
-                    m.set(tcKey, { ...item });
-                  } else {
-                    for (const [k, v] of Object.entries(item)) {
-                      if (k !== '_id' && typeof v === 'number') {
-                        exTc[k] = (exTc[k] || 0) + v;
-                      }
                     }
                   }
                 }
@@ -1496,12 +1481,10 @@ export class SummaryService {
           const docCirc = normalizeCircle(doc.circle || '').toLowerCase();
           const docTc = String(doc.tempCode || '').trim().toLowerCase();
           const cba = (docCirc ? cbAggMap.get(`${itemIdStr}_${docCirc}`) : null) 
-            || (!doc.circle ? cbAggMap.get(itemIdStr) : null)
-            || (docCirc && docTc ? cbAggMap.get(`tc_${docTc}_${docCirc}`) : null);
+            || cbAggMap.get(itemIdStr);
 
           const cia = (docCirc ? ciAggMap.get(`${itemIdStr}_${docCirc}`) : null) 
-            || (!doc.circle ? ciAggMap.get(itemIdStr) : null)
-            || (docCirc && docTc ? ciAggMap.get(`tc_${docTc}_${docCirc}`) : null);
+            || ciAggMap.get(itemIdStr);
           const mha = mhrovAggMap.get(itemIdStr);
           const reta = retAggMap.get(itemIdStr);
           const sta = stAggMap.get(itemIdStr);
@@ -1535,27 +1518,20 @@ export class SummaryService {
           const raNo = cb?.raNo || doc.raNo || null;
           const raDate = cb?.raDate || doc.raDate || null;
 
-          const ra60Qty = cba ? (cba.ra60Qty ?? 0) : (doc.ra60Qty ?? 0);
-          const ra60Amt = cba ? (cba.ra60Amt ?? 0) : (doc.ra60Amt ?? 0);
-          const ra30Qty = cba ? (cba.ra30Qty ?? 0) : (doc.ra30Qty ?? 0);
-          const ra30Amt = cba ? (cba.ra30Amt ?? 0) : (doc.ra30Amt ?? 0);
-          const ra10Qty = cba ? (cba.ra10Qty ?? 0) : (doc.ra10Qty ?? 0);
-          const ra10Amt = cba ? (cba.ra10Amt ?? 0) : (doc.ra10Amt ?? 0);
+          const ra60Qty = cba ? (cba.ra60Qty ?? 0) : 0;
+          const ra60Amt = cba ? (cba.ra60Amt ?? 0) : 0;
+          const ra30Qty = cba ? (cba.ra30Qty ?? 0) : 0;
+          const ra30Amt = cba ? (cba.ra30Amt ?? 0) : 0;
+          const ra10Qty = cba ? (cba.ra10Qty ?? 0) : 0;
+          const ra10Amt = cba ? (cba.ra10Amt ?? 0) : 0;
 
-          const liveEr90Qty = (cba?.er90Qty || 0) + (cia?.er90Qty || 0);
-          const er90Qty = (cba || cia) ? liveEr90Qty : (doc.er90Qty || 0);
+          const er90Qty = (cba?.er90Qty || 0) + (cia?.er90Qty || 0);
+          const er90Amt = (cba?.er90Amt || 0) + (cia?.er90Amt || 0);
+          const er10Qty = (cba?.er10Qty || 0) + (cia?.er10Qty || 0);
+          const er10Amt = (cba?.er10Amt || 0) + (cia?.er10Amt || 0);
 
-          const liveEr90Amt = (cba?.er90Amt || 0) + (cia?.er90Amt || 0);
-          const er90Amt = (cba || cia) ? liveEr90Amt : (doc.er90Amt || 0);
-
-          const liveEr10Qty = (cba?.er10Qty || 0) + (cia?.er10Qty || 0);
-          const er10Qty = (cba || cia) ? liveEr10Qty : (doc.er10Qty || 0);
-
-          const liveEr10Amt = (cba?.er10Amt || 0) + (cia?.er10Amt || 0);
-          const er10Amt = (cba || cia) ? liveEr10Amt : (doc.er10Amt || 0);
-
-          const cBillQty = cia ? (cia.cBillQty ?? 0) : (doc.cBillQty ?? 0);
-          const cBillAmt = cia ? (cia.cBillAmt ?? 0) : (doc.cBillAmt ?? 0);
+          const cBillQty = cia ? (cia.cBillQty ?? 0) : 0;
+          const cBillAmt = cia ? (cia.cBillAmt ?? 0) : 0;
 
           const mhrovQty = mha?.mhrovQty ?? doc.mhrovQty ?? 0;
           const returnedQty = reta?.returnedQty ?? doc.returnedQty ?? 0;

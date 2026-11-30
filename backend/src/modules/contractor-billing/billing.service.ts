@@ -48,7 +48,7 @@ export const createInvoiceService = async (data: any, user: any) => {
     legacyMetadata
   } = data;
 
-  if (!workOrderId && !data.isLegacyBulkUpload) throw new ApiError(400, 'Work Order ID is required');
+  if (!workOrderId && !data.isLegacyBulkUpload && billingCategory !== 'Erection Bill') throw new ApiError(400, 'Work Order ID is required');
 
   // Enforce JMC link requirement for erection bills
   if (billingCategory === 'Erection Bill' && (!jmcIds || jmcIds.length === 0) && !data.isLegacyBulkUpload) {

@@ -54,52 +54,114 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
   // Final Aggregated Items
   const [lineItems, setLineItems] = useState<any[]>([]);
 
+  // Helper functions for Supply Bill display
+  const getBillTotal = (b: any) => {
+    if (typeof b.grandTotal === 'number' && !isNaN(b.grandTotal) && b.grandTotal > 0) return b.grandTotal;
+    if (typeof b.totalAmount === 'number' && !isNaN(b.totalAmount) && b.totalAmount > 0) return b.totalAmount;
+    if (Array.isArray(b.items)) {
+      return b.items.reduce((sum: number, it: any) => sum + (Number(it.totalAmount) || 0), 0);
+    }
+    return 0;
+  };
+
+  const getBillLabel = (b: any) => {
+    const rawNo = String(b.raBillNo || b.invoiceNumber || '').trim();
+    const billNo = rawNo ? (/^ra/i.test(rawNo) ? rawNo : `RA Bill ${rawNo}`) : `Bill #${String(b._id).slice(-6)}`;
+    const circleStr = b.circle ? ` (${b.circle})` : '';
+    const total = getBillTotal(b);
+    const totalStr = total > 0 ? ` - ₹${total.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '';
+    return `${billNo}${circleStr}${totalStr}`;
+  };
+
   // Fetch Supply Bills
   useEffect(() => {
     if (stage === '90%') {
-      api.get('/client-billing?limit=5000').then(res => {
-        const bills = res.data?.data?.data || res.data?.data || [];
-        const supply60 = bills.filter((b: any) => b.stage === '60%' && b.status !== 'Rejected');
-        setSupplyBills(supply60);
-      }).catch(console.error);
-    }
-  }, [stage]);
-
-  // Fetch Divisions dynamically from JMCs based on user assigned Circle
-  useEffect(() => {
-    if (targetCircle) {
-      api.get(`/jmc?limit=5000`).then(res => {
+      const circleParam = targetCircle && targetCircle.toLowerCase() !== 'all' ? `?circle=${encodeURIComponent(targetCircle)}` : '';
+      api.get(`/client-billing${circleParam}`).then(res => {
         const payload = res.data?.data;
-        const jmcs: any[] = Array.isArray(payload?.data)
+        const bills: any[] = Array.isArray(payload?.data)
           ? payload.data
-          : Array.isArray(payload?.jmcs)
-          ? payload.jmcs
           : Array.isArray(payload)
           ? payload
-          : Array.isArray(res.data?.data)
-          ? res.data.data
           : Array.isArray(res.data)
           ? res.data
           : [];
-        const divs = new Set<string>();
-        if (Array.isArray(jmcs)) {
-          jmcs.forEach((j: any) => {
-            const jmcCircle = j.circle?.toLowerCase() || '';
-            if (jmcCircle === targetCircle.toLowerCase() && j.division) {
-              divs.add(j.division);
-            }
-          });
+        let supply60 = bills.filter((b: any) => {
+          const is60 = b.stage === '60%';
+          const isSupply = !b.billType || b.billType === 'Supply';
+          const notRejected = b.status !== 'Rejected';
+          const matchesCircle = !targetCircle || targetCircle.toLowerCase() === 'all' || (b.circle && b.circle.trim().toLowerCase() === targetCircle.trim().toLowerCase());
+          return is60 && isSupply && notRejected && matchesCircle;
+        });
+
+        // Fallback: if circle filter yielded nothing (e.g. slight naming mismatch), include all non-rejected 60% supply bills
+        if (supply60.length === 0 && targetCircle && targetCircle.toLowerCase() !== 'all') {
+          supply60 = bills.filter((b: any) => b.stage === '60%' && (!b.billType || b.billType === 'Supply') && b.status !== 'Rejected');
         }
-        setDivisions(Array.from(divs));
+
+        // Sort descending by RA number so current/latest 60% RA Bill is at the top
+        supply60.sort((a: any, b: any) => {
+          const numA = parseInt(String(a.raBillNo || a.invoiceNumber || '').replace(/\D+/g, ''), 10) || 0;
+          const numB = parseInt(String(b.raBillNo || b.invoiceNumber || '').replace(/\D+/g, ''), 10) || 0;
+          if (numA !== numB) return numB - numA;
+          return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+        });
+
+        setSupplyBills(supply60);
       }).catch(console.error);
     } else {
-      setDivisions([]);
+      setSupplyBills([]);
+      setLinkedSupplyBillId('');
     }
+  }, [stage, targetCircle]);
+
+  // Normalize division names (e.g., 'NAHAN', 'Nahan ', 'ED-NAHAN' -> 'Nahan')
+  const normalizeDivision = (div: string): string => {
+    if (!div) return '';
+    const trimmed = String(div).trim().replace(/^ED[- ]+/i, '');
+    return trimmed
+      .toLowerCase()
+      .split(/\s+/)
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  };
+
+  // Fetch Divisions dynamically from JMCs based on user assigned Circle
+  useEffect(() => {
+    const userCircle = (targetCircle || '').trim().toLowerCase();
+    api.get(`/jmc?limit=5000`).then(res => {
+      const payload = res.data?.data;
+      const jmcs: any[] = Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload?.jmcs)
+        ? payload.jmcs
+        : Array.isArray(payload)
+        ? payload
+        : Array.isArray(res.data?.data)
+        ? res.data.data
+        : Array.isArray(res.data)
+        ? res.data
+        : [];
+      const divMap = new Map<string, string>();
+      if (Array.isArray(jmcs)) {
+        jmcs.forEach((j: any) => {
+          const jmcCircle = (j.circle || '').trim().toLowerCase();
+          const circleMatches = !userCircle || userCircle === 'all' || jmcCircle === userCircle;
+          if (circleMatches && j.division) {
+            const norm = normalizeDivision(j.division);
+            if (norm && !divMap.has(norm.toLowerCase())) {
+              divMap.set(norm.toLowerCase(), norm);
+            }
+          }
+        });
+      }
+      setDivisions(Array.from(divMap.values()).sort());
+    }).catch(console.error);
   }, [targetCircle]);
 
   // Fetch JMCs & Contractors for the selected Division
   useEffect(() => {
-    if (selectedDivision && targetCircle) {
+    if (selectedDivision) {
       api.get(`/jmc?limit=5000`).then(async res => {
         const payload = res.data?.data;
         const jmcs: any[] = Array.isArray(payload?.data)
@@ -119,13 +181,14 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
           return s === 'approved' || s === 'submitted' || s === 'verified' || s === 'done';
         };
 
+        const userCircle = (targetCircle || '').trim().toLowerCase();
+        const normSelectedDiv = normalizeDivision(selectedDivision).toLowerCase();
+
         const validJmcs = Array.isArray(jmcs) ? jmcs.filter((j: any) => {
-          const jmcCircle = j.circle?.trim().toLowerCase() || '';
-          const jmcDiv = j.division?.trim().toLowerCase() || '';
-          return jmcCircle === targetCircle.trim().toLowerCase() && 
-                 jmcDiv === selectedDivision.trim().toLowerCase() && 
-                 isCompletedStatus(j.status) && 
-                 j.contractorId;
+          const jmcCircle = (j.circle || '').trim().toLowerCase();
+          const circleMatches = !userCircle || userCircle === 'all' || jmcCircle === userCircle;
+          const divMatches = normalizeDivision(j.division || '').toLowerCase() === normSelectedDiv;
+          return circleMatches && divMatches && isCompletedStatus(j.status) && j.contractorId;
         }) : [];
         
         setAvailableJmcs(validJmcs);
@@ -219,10 +282,11 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
         }
       });
 
-      // Group duplicates (Contractor + Item) across all selected JMCs
+      // Group duplicates (Contractor + Activity + Item) across all selected JMCs
       const groupedByContractorAndItem: Record<string, any> = {};
       aggregated.forEach(ag => {
-        const key = `${ag.contractorId}_${ag.itemId}`;
+        const actKey = (ag.activity || '').trim();
+        const key = `${ag.contractorId}_${actKey}_${ag.itemId}`;
         if (!groupedByContractorAndItem[key]) {
           groupedByContractorAndItem[key] = { ...ag };
         } else {
@@ -247,9 +311,9 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
             const baseRate = Number((grossRate > 0 && grossRate !== 1 ? grossRate / 1.18 : grossRate).toFixed(2));
             fi.rate = isNaN(baseRate) ? 0 : baseRate;
             
-            fi.activity = master.dynamicData?.activity || master.activity || fi.activity;
-            fi.tempCode = master.dynamicData?.tempCode || master.tempCode || 'N/A';
-            fi.loaSlNo = master.dynamicData?.loaSrNo || master.dynamicData?.loaSerialNo || master.loaSrNo || master.loaSerialNo || master.sku || 'N/A';
+            fi.activity = fi.activity || master.dynamicData?.activity || master.activity || 'General Works';
+            fi.tempCode = master.dynamicData?.tempCode || master.tempCode || fi.tempCode || 'N/A';
+            fi.loaSlNo = master.dynamicData?.loaSrNo || master.dynamicData?.loaSerialNo || master.loaSrNo || master.loaSerialNo || master.sku || fi.loaSlNo || 'N/A';
             fi.loaQty = master.dynamicData?.loaQty || master.dynamicData?.loaQuantity || master.loaQty || master.loaQuantity || 0;
           }
         });
@@ -277,18 +341,22 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
     }
   };
 
+  // Group items by Contractor, then segregate by Activity
   const groupedItems = useMemo(() => {
-    const groups: Record<string, any[]> = {};
+    const groups: Record<string, Record<string, any[]>> = {};
     lineItems.forEach((li) => {
-      if (!groups[li.contractorId]) groups[li.contractorId] = [];
-      groups[li.contractorId].push(li);
+      const cId = li.contractorId || 'UNKNOWN';
+      const act = (li.activity || 'General Works / Other Activity').trim();
+      if (!groups[cId]) groups[cId] = {};
+      if (!groups[cId][act]) groups[cId][act] = [];
+      groups[cId][act].push(li);
     });
     return groups;
   }, [lineItems]);
 
-  const handleErectedQtyChange = (itemId: string, contractorId: string, val: number) => {
+  const handleErectedQtyChange = (itemId: string, contractorId: string, activity: string, val: number) => {
     setLineItems(prev => prev.map(item => {
-      if (item.itemId === itemId && item.contractorId === contractorId) {
+      if (item.itemId === itemId && item.contractorId === contractorId && item.activity === activity) {
         return { ...item, erectedQty: Math.min(Math.max(0, val), item.jmcDoneQty) };
       }
       return item;
@@ -352,12 +420,14 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
 
     try {
       setLoading(true);
+      const selectedJmcIds = Array.from(new Set(mappings.flatMap(m => m.selectedJmcs).filter(Boolean)));
       const payload = {
         billingCategory: 'Erection Bill',
         stage,
         linkedSupplyBillId: stage === '90%' ? linkedSupplyBillId : undefined,
         jmcDocUrl,
         signedBillDocUrl,
+        jmcIds: selectedJmcIds,
         lineItems: lineItems.map(item => ({ ...item, billingCategory: 'Erection' }))
       };
 
@@ -426,7 +496,9 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
                   >
                     <option value="">Select Supply Bill</option>
                     {supplyBills.map(b => (
-                      <option key={b._id} value={b._id}>{b.invoiceNumber} - ₹{b.grandTotal}</option>
+                      <option key={b._id} value={b._id}>
+                        {getBillLabel(b)}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -596,26 +668,29 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
               No items added yet. Map JMCs above to start.
             </div>
           ) : (
-            <div className="w-full">
-              {Object.entries(groupedItems).map(([cId, items]) => {
+            <div className="w-full space-y-4 p-4">
+              {Object.entries(groupedItems).map(([cId, activityMap]) => {
                 const cName = availableContractors.find(c => c._id === cId)?.name || 'Unknown Contractor';
+                const totalContractorItems = Object.values(activityMap).reduce((sum, list) => sum + list.length, 0);
+
                 return (
-                  <div key={cId} className="mb-0 border-b border-slate-200 last:border-b-0">
-                    <div className="bg-indigo-50/70 px-4 py-2 border-y border-indigo-100 font-semibold text-indigo-900 text-sm flex items-center justify-between">
+                  <div key={cId} className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm">
+                    {/* Contractor Header */}
+                    <div className="bg-indigo-50/80 px-4 py-2.5 border-b border-indigo-100 font-semibold text-indigo-950 text-sm flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
-                        {cName}
+                        <span className="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                        <span className="font-bold text-slate-900">{cName}</span>
                       </div>
-                      <span className="text-xs font-medium text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full">
-                        {items.length} Items
+                      <span className="text-xs font-medium text-indigo-700 bg-indigo-100 px-2.5 py-0.5 rounded-full border border-indigo-200">
+                        {totalContractorItems} Total Items
                       </span>
                     </div>
+
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm text-left">
                         <thead className="text-[11px] text-slate-600 bg-slate-50 uppercase font-semibold border-b border-slate-200">
                           <tr>
-                            <th className="px-4 py-3 min-w-[120px]">Activity</th>
-                            <th className="px-4 py-3 min-w-[200px]">Item</th>
+                            <th className="px-4 py-3 min-w-[200px]">Item Description</th>
                             <th className="px-4 py-3 text-center">Temp Code</th>
                             <th className="px-4 py-3 text-center">LOA Sl No</th>
                             <th className="px-4 py-3 text-right">LOA Qty</th>
@@ -630,34 +705,69 @@ export default function NewErectionBillForm({ onBack }: { onBack: () => void }) 
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {items.map((item, idx) => {
-                            const fullBase = item.erectedQty * item.rate;
-                            const pct = stage ? (parseInt(stage) || 100) : 100;
-                            const gstAmt = fullBase * ((item.gstRate || 18) / 100);
-                            const taxableBase = fullBase + gstAmt;
-                            const amount = taxableBase * (pct / 100);
+                          {Object.entries(activityMap).map(([activity, items]) => {
+                            const actTotal = items.reduce((sum, item) => {
+                              const fullBase = (item.erectedQty || 0) * (item.rate || 0);
+                              const pct = stage ? (parseInt(stage) || 100) : 100;
+                              const gstAmt = fullBase * ((item.gstRate || 18) / 100);
+                              const taxableBase = fullBase + gstAmt;
+                              return sum + (taxableBase * (pct / 100));
+                            }, 0);
+
                             return (
-                              <tr key={idx} className="bg-white hover:bg-slate-50/50 transition-colors">
-                                <td className="px-4 py-3 text-slate-600 font-medium">{item.activity}</td>
-                                <td className="px-4 py-3 text-slate-900 text-xs">{item.description}</td>
-                                <td className="px-4 py-3 text-center text-slate-500">{item.tempCode}</td>
-                                <td className="px-4 py-3 text-center text-slate-500">{item.loaSlNo}</td>
-                                <td className="px-4 py-3 text-right text-slate-600">{item.loaQty}</td>
-                                <td className="px-4 py-3 text-right font-medium text-slate-700">₹{item.rate}</td>
-                                <td className="px-4 py-3 text-right font-bold text-blue-600 bg-blue-50/30">{item.jmcDoneQty}</td>
-                                <td className="px-4 py-3 text-right">
-                                  <Input
-                                    type="number"
-                                    min={0}
-                                    max={item.jmcDoneQty}
-                                    value={item.erectedQty}
-                                    onChange={(e) => handleErectedQtyChange(item.itemId, item.contractorId, Number(e.target.value))}
-                                    className="w-20 text-right ml-auto h-8 text-xs font-bold text-indigo-700 bg-white"
-                                  />
-                                </td>
-                                <td className="px-4 py-3 text-center text-slate-600">{(item.gstRate && item.gstRate <= 28 && item.gstRate > 0) ? item.gstRate : 18}%</td>
-                                <td className="px-4 py-3 text-right font-bold text-slate-800">₹{amount.toLocaleString('en-IN')}</td>
-                              </tr>
+                              <React.Fragment key={activity}>
+                                {/* Activity Segregation Banner */}
+                                <tr className="bg-slate-100/90 border-y border-slate-200">
+                                  <td colSpan={9} className="px-4 py-2 text-xs font-bold text-slate-800">
+                                    <div className="flex items-center justify-between">
+                                      <div className="flex items-center gap-2">
+                                        <span className="w-2 h-2 rounded-sm bg-indigo-600"></span>
+                                        <span className="text-indigo-950 tracking-wide uppercase font-semibold">{activity}</span>
+                                      </div>
+                                      <div className="flex items-center gap-3">
+                                        <span className="text-[11px] font-normal text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200">
+                                          {items.length} {items.length === 1 ? 'item' : 'items'}
+                                        </span>
+                                        <span className="text-xs font-semibold text-slate-700">
+                                          Subtotal: ₹{actTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+
+                                {/* Items for this Activity */}
+                                {items.map((item, idx) => {
+                                  const fullBase = item.erectedQty * item.rate;
+                                  const pct = stage ? (parseInt(stage) || 100) : 100;
+                                  const gstAmt = fullBase * ((item.gstRate || 18) / 100);
+                                  const taxableBase = fullBase + gstAmt;
+                                  const amount = taxableBase * (pct / 100);
+
+                                  return (
+                                    <tr key={`${activity}-${idx}`} className="bg-white hover:bg-slate-50/50 transition-colors">
+                                      <td className="px-4 py-3 text-slate-900 text-xs font-medium">{item.description}</td>
+                                      <td className="px-4 py-3 text-center text-slate-500">{item.tempCode}</td>
+                                      <td className="px-4 py-3 text-center text-slate-500">{item.loaSlNo}</td>
+                                      <td className="px-4 py-3 text-right text-slate-600">{item.loaQty}</td>
+                                      <td className="px-4 py-3 text-right font-medium text-slate-700">₹{item.rate}</td>
+                                      <td className="px-4 py-3 text-right font-bold text-blue-600 bg-blue-50/30">{item.jmcDoneQty}</td>
+                                      <td className="px-4 py-3 text-right">
+                                        <Input
+                                          type="number"
+                                          min={0}
+                                          max={item.jmcDoneQty}
+                                          value={item.erectedQty}
+                                          onChange={(e) => handleErectedQtyChange(item.itemId, item.contractorId, item.activity, Number(e.target.value))}
+                                          className="w-20 text-right ml-auto h-8 text-xs font-bold text-indigo-700 bg-white"
+                                        />
+                                      </td>
+                                      <td className="px-4 py-3 text-center text-slate-600">{(item.gstRate && item.gstRate <= 28 && item.gstRate > 0) ? item.gstRate : 18}%</td>
+                                      <td className="px-4 py-3 text-right font-bold text-slate-800">₹{amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </React.Fragment>
                             );
                           })}
                         </tbody>

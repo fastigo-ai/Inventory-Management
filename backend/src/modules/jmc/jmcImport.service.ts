@@ -632,6 +632,7 @@ export class JmcImportService {
 
     // ——— PASS 2: ALL VALIDATED — NOW SAVE ——————————————————————————————
     const flagged: any[] = [];
+    const batchCreatedIds = new Set<string>();
     let totalSaved = 0;
     const currentYearStr = new Date().getFullYear().toString().slice(-2);
     const lastJmc = await JmcRegister.findOne({ jmcNumber: new RegExp(`^JMC/${currentYearStr}/`) }).sort({ jmcNumber: -1 }).select('jmcNumber').lean();
@@ -752,27 +753,42 @@ export class JmcImportService {
           if (item.itemId) item.prevQty = prevQtyMap[item.itemId.toString()] || 0;
         }
 
-        // Match existing JMC by Contractor + Circle + (DrawingNo OR Location)
-        const matchConditions: any[] = [];
-        if (meta.DrawingNo && String(meta.DrawingNo).trim() !== '') {
-          matchConditions.push({
-            contractorId: contractorId || null,
-            circle: new RegExp(`^${circ}$`, 'i'),
-            drawingNo: String(meta.DrawingNo).trim()
+        const isPlaceholderDrawing = (drg: any) => {
+          const d = String(drg || '').trim().toLowerCase();
+          return !d || d === 'n/a' || d === 'na' || d === '-' || d === 'none' || d === 'null' || d === 'nil';
+        };
+        const validDrawingNo = !isPlaceholderDrawing(meta.DrawingNo) ? String(meta.DrawingNo).trim() : null;
+        const cleanLoc = loc && String(loc).trim() !== '' ? loc.trim() : null;
+
+        const matchCriteria: any = {
+          contractorId: contractorId || null,
+          circle: new RegExp(`^${circ}$`, 'i'),
+        };
+
+        let existingJmc = null;
+        if (cleanLoc && validDrawingNo) {
+          const escapedLoc = cleanLoc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          existingJmc = await JmcRegister.findOne({
+            ...matchCriteria,
+            location: new RegExp(`^${escapedLoc}$`, 'i'),
+            drawingNo: validDrawingNo
           });
-        }
-        if (loc && String(loc).trim() !== '') {
-          const escapedLoc = loc.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          matchConditions.push({
-            contractorId: contractorId || null,
-            circle: new RegExp(`^${circ}$`, 'i'),
+        } else if (cleanLoc) {
+          const escapedLoc = cleanLoc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          existingJmc = await JmcRegister.findOne({
+            ...matchCriteria,
             location: new RegExp(`^${escapedLoc}$`, 'i')
+          });
+        } else if (validDrawingNo) {
+          existingJmc = await JmcRegister.findOne({
+            ...matchCriteria,
+            drawingNo: validDrawingNo
           });
         }
 
-        const existingJmc = matchConditions.length > 0 
-          ? await JmcRegister.findOne({ $or: matchConditions })
-          : null;
+        if (existingJmc && batchCreatedIds.has(existingJmc._id.toString())) {
+          existingJmc = null;
+        }
 
         if (existingJmc) {
           if (conflictStrategy === 'skip') {
@@ -818,7 +834,7 @@ export class JmcImportService {
         const existingJmcNo = meta.JmcNumber || null;
 
         if (existingJmcNo) {
-          await JmcRegister.findOneAndUpdate({ jmcNumber: existingJmcNo }, {
+          const upserted = await JmcRegister.findOneAndUpdate({ jmcNumber: existingJmcNo }, {
             $set: {
               date: new Date(),
               contractorId: contractorId || null,
@@ -840,7 +856,8 @@ export class JmcImportService {
               status: 'Submitted',
               createdBy: user._id
             }
-          }, { upsert: true });
+          }, { upsert: true, new: true });
+          if (upserted) batchCreatedIds.add(upserted._id.toString());
         } else {
           let saved = false;
           let attempts = 0;
@@ -849,7 +866,7 @@ export class JmcImportService {
               initialCount++;
               const jmcNumber = `JMC/${currentYearStr}/${initialCount.toString().padStart(4, '0')}`;
 
-              await JmcRegister.create({
+              const created = await JmcRegister.create({
                 jmcNumber,
                 date: new Date(),
                 contractorId: contractorId || null,
@@ -870,6 +887,7 @@ export class JmcImportService {
                 remarks: `Uploaded from ${sourceFile} (${sheetName}). ${!meta.Contractor ? 'Warning: No contractor name found in sheet.' : ''}`.trim(),
                 createdBy: user._id
               });
+              if (created) batchCreatedIds.add(created._id.toString());
               saved = true;
             } catch (err: any) {
               if (err.code === 11000 && err.keyPattern && err.keyPattern.jmcNumber) {

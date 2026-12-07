@@ -410,7 +410,7 @@ export class WipImportService {
             break;
           }
         }
-        if (labelFound) break;
+        if (labelFound) continue;
 
         let matchCount = 0;
         for (let c = 0; c < 5; c++) {
@@ -683,6 +683,7 @@ export class WipImportService {
 
     // ——— PASS 2: ALL VALIDATED — NOW SAVE ——————————————————————————————
     const flagged: any[] = [];
+    const batchCreatedIds = new Set<string>();
     let totalSaved = 0;
     const currentYearStr = new Date().getFullYear().toString().slice(-2);
     const lastWip = await WipRegister.findOne({ wipNumber: new RegExp(`^WIP/${currentYearStr}/`) }).sort({ wipNumber: -1 }).select('wipNumber').lean();
@@ -810,26 +811,41 @@ export class WipImportService {
         }
 
         if (!existingWip) {
-          const matchConditions: any[] = [];
-          if (meta.DrawingNo && String(meta.DrawingNo).trim() !== '') {
-            matchConditions.push({
-              contractorId: contractorId || null,
-              circle: new RegExp(`^${circ}$`, 'i'),
-              drawingNo: String(meta.DrawingNo).trim()
+          const isPlaceholderDrawing = (drg: any) => {
+            const d = String(drg || '').trim().toLowerCase();
+            return !d || d === 'n/a' || d === 'na' || d === '-' || d === 'none' || d === 'null' || d === 'nil';
+          };
+          const validDrawingNo = !isPlaceholderDrawing(meta.DrawingNo) ? String(meta.DrawingNo).trim() : null;
+          const cleanLoc = loc && String(loc).trim() !== '' ? loc.trim() : null;
+
+          const matchCriteria: any = {
+            contractorId: contractorId || null,
+            circle: new RegExp(`^${circ}$`, 'i'),
+          };
+
+          if (cleanLoc && validDrawingNo) {
+            const escapedLoc = cleanLoc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            existingWip = await WipRegister.findOne({
+              ...matchCriteria,
+              location: new RegExp(`^${escapedLoc}$`, 'i'),
+              drawingNo: validDrawingNo
             });
-          }
-          if (loc && String(loc).trim() !== '') {
-            const escapedLoc = loc.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            matchConditions.push({
-              contractorId: contractorId || null,
-              circle: new RegExp(`^${circ}$`, 'i'),
+          } else if (cleanLoc) {
+            const escapedLoc = cleanLoc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            existingWip = await WipRegister.findOne({
+              ...matchCriteria,
               location: new RegExp(`^${escapedLoc}$`, 'i')
+            });
+          } else if (validDrawingNo) {
+            existingWip = await WipRegister.findOne({
+              ...matchCriteria,
+              drawingNo: validDrawingNo
             });
           }
 
-          existingWip = matchConditions.length > 0 
-            ? await WipRegister.findOne({ $or: matchConditions })
-            : null;
+          if (existingWip && batchCreatedIds.has(existingWip._id.toString())) {
+            existingWip = null;
+          }
         }
 
         if (existingWip) {
@@ -908,7 +924,7 @@ export class WipImportService {
               initialCount++;
               const wipNumber = `WIP/${currentYearStr}/${initialCount.toString().padStart(4, '0')}`;
 
-              await WipRegister.create({
+              const created = await WipRegister.create({
                 wipNumber,
                 date: new Date(),
                 contractorId: contractorId || null,
@@ -928,6 +944,7 @@ export class WipImportService {
                 remarks: `Uploaded from ${sourceFile} (${sheetName}). ${!meta.Contractor ? 'Warning: No contractor name found in sheet.' : ''}`.trim(),
                 createdBy: user._id
               });
+              if (created) batchCreatedIds.add(created._id.toString());
               saved = true;
             } catch (err: any) {
               if (err.code === 11000 && err.keyPattern && err.keyPattern.wipNumber) {

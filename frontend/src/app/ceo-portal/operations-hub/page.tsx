@@ -431,8 +431,77 @@ export default function OperationsHub() {
     supplyBaseAmount: 0, supplyGstAmount: 0,
     erectionBaseAmount: 0, erectionGstAmount: 0,
     billingCircles: [] as any[],
+    diTotalQty: 0, diTotalCount: 0, diActiveQty: 0, diActiveCount: 0, diDraftQty: 0, diDraftCount: 0,
+    diInwardQty: 0, diInwardCount: 0, diBalanceQty: 0, diPendingMhrovQty: 0, diCircles: [] as any[],
+    mhrovInwardQty: 0, mhrovInwardCount: 0, mhrovDoneQty: 0, mhrovDoneCount: 0,
+    mhrovPendingQty: 0, mhrovPendingCount: 0, mhrovBalanceQty: 0, mhrovCircles: [] as any[],
     poPending: 0, poCleared: 0,
     workflow: {} as any
+  });
+
+  const mapApiKpis = (res: any) => ({
+    piCount: res?.kpis?.piCount || 0,
+    val: res?.kpis?.piValue || 0,
+    qty: res?.kpis?.piQty || 0,
+    availableStock: res?.kpis?.physicalStock || 0,
+    totalInwardQty: res?.kpis?.totalInwardQty || 0,
+    totalTransferInQty: res?.kpis?.totalTransferInQty || 0,
+    totalTransferOutQty: res?.kpis?.totalTransferOutQty || 0,
+    inTransitQty: res?.kpis?.inTransitQty !== undefined ? res.kpis.inTransitQty : ((res?.kpis?.totalTransferOutQty || 0) - (res?.kpis?.totalTransferInQty || 0)),
+    transitDetails: res?.kpis?.transitDetails || [],
+    materialIssued: res?.kpis?.materialIssued || 0,
+    woCount: res?.kpis?.woCount || 0,
+    totalWoValue: res?.kpis?.totalWoValueRaw !== undefined ? res?.kpis?.totalWoValueRaw : ((res?.kpis?.totalWoValue || 0) * 1e7),
+    supplyBilled: res?.kpis?.supplyBilledRaw !== undefined ? res?.kpis?.supplyBilledRaw : ((res?.kpis?.supplyBilled || 0) * 1e7),
+    erectionBilled: res?.kpis?.erectionBilledRaw !== undefined ? res?.kpis?.erectionBilledRaw : ((res?.kpis?.erectionBilled || 0) * 1e7),
+    retentionBilled: res?.kpis?.retentionBilledRaw !== undefined ? res?.kpis?.retentionBilledRaw : ((res?.kpis?.retentionBilled || 0) * 1e7),
+    supply60Billed: res?.kpis?.supply60BilledRaw !== undefined ? res?.kpis?.supply60BilledRaw : ((res?.kpis?.supply60Billed || 0) * 1e7),
+    supply60Count: res?.kpis?.supply60Count || 0,
+    supply60BaseAmount: res?.kpis?.supply60BaseAmount || 0,
+    supply60GstAmount: res?.kpis?.supply60GstAmount || 0,
+    supply30Billed: res?.kpis?.supply30BilledRaw !== undefined ? res?.kpis?.supply30BilledRaw : ((res?.kpis?.supply30Billed || 0) * 1e7),
+    supply30Count: res?.kpis?.supply30Count || 0,
+    supply30BaseAmount: res?.kpis?.supply30BaseAmount || 0,
+    supply30GstAmount: res?.kpis?.supply30GstAmount || 0,
+    erection90Billed: res?.kpis?.erection90BilledRaw !== undefined ? res?.kpis?.erection90BilledRaw : ((res?.kpis?.erection90Billed || 0) * 1e7),
+    erection90Count: res?.kpis?.erection90Count || 0,
+    erection90BaseAmount: res?.kpis?.erection90BaseAmount || 0,
+    erection90GstAmount: res?.kpis?.erection90GstAmount || 0,
+    contractorBilled: res?.kpis?.contractorBilledRaw !== undefined ? res?.kpis?.contractorBilledRaw : ((res?.kpis?.contractorBilled || 0) * 1e7),
+    contractorCount: res?.kpis?.contractorCount || 0,
+    contractorBaseAmount: res?.kpis?.contractorBaseAmount || 0,
+    contractorGstAmount: res?.kpis?.contractorGstAmount || 0,
+    supplyCount: res?.kpis?.supplyCount || 0,
+    erectionCount: res?.kpis?.erectionCount || 0,
+    retentionCount: res?.kpis?.retentionCount || 0,
+    totalBillingCount: res?.kpis?.totalBillingCount || (res?.kpis?.supplyCount || 0) + (res?.kpis?.erectionCount || 0),
+    supplyBaseAmount: res?.kpis?.supplyBaseAmount || 0,
+    supplyGstAmount: res?.kpis?.supplyGstAmount || 0,
+    erectionBaseAmount: res?.kpis?.erectionBaseAmount || 0,
+    erectionGstAmount: res?.kpis?.erectionGstAmount || 0,
+    billingCircles: res?.kpis?.billingCircles || [],
+    diTotalQty: res?.kpis?.diTotalQty || 0,
+    diTotalCount: res?.kpis?.diTotalCount || 0,
+    diActiveQty: res?.kpis?.diActiveQty || 0,
+    diActiveCount: res?.kpis?.diActiveCount || 0,
+    diDraftQty: res?.kpis?.diDraftQty || 0,
+    diDraftCount: res?.kpis?.diDraftCount || 0,
+    diInwardQty: res?.kpis?.diInwardQty || 0,
+    diInwardCount: res?.kpis?.diInwardCount || 0,
+    diBalanceQty: res?.kpis?.diBalanceQty || 0,
+    diPendingMhrovQty: res?.kpis?.diPendingMhrovQty || 0,
+    diCircles: res?.kpis?.diCircles || [],
+    mhrovInwardQty: res?.kpis?.mhrovInwardQty || 0,
+    mhrovInwardCount: res?.kpis?.mhrovInwardCount || 0,
+    mhrovDoneQty: res?.kpis?.mhrovDoneQty || 0,
+    mhrovDoneCount: res?.kpis?.mhrovDoneCount || 0,
+    mhrovPendingQty: res?.kpis?.mhrovPendingQty || 0,
+    mhrovPendingCount: res?.kpis?.mhrovPendingCount || 0,
+    mhrovBalanceQty: res?.kpis?.mhrovBalanceQty || 0,
+    mhrovCircles: res?.kpis?.mhrovCircles || [],
+    poPending: res?.kpis?.poPending || 0,
+    poCleared: res?.kpis?.poCleared || 0,
+    workflow: res?.workflow || {}
   });
 
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -483,51 +552,7 @@ export default function OperationsHub() {
       if (f.pkg !== 'All') filters.package = f.pkg;
       
       const res: any = await fetchCeoDashboardData(filters);
-      setApiKpis({
-        piCount: res?.kpis?.piCount || 0,
-        val: res?.kpis?.piValue || 0,
-        qty: res?.kpis?.piQty || 0,
-        availableStock: res?.kpis?.physicalStock || 0,
-        totalInwardQty: res?.kpis?.totalInwardQty || 0,
-        totalTransferInQty: res?.kpis?.totalTransferInQty || 0,
-        totalTransferOutQty: res?.kpis?.totalTransferOutQty || 0,
-        inTransitQty: res?.kpis?.inTransitQty !== undefined ? res.kpis.inTransitQty : ((res?.kpis?.totalTransferOutQty || 0) - (res?.kpis?.totalTransferInQty || 0)),
-        transitDetails: res?.kpis?.transitDetails || [],
-        materialIssued: res?.kpis?.materialIssued || 0,
-        woCount: res?.kpis?.woCount || 0,
-        totalWoValue: res?.kpis?.totalWoValueRaw !== undefined ? res?.kpis?.totalWoValueRaw : ((res?.kpis?.totalWoValue || 0) * 1e7),
-        supplyBilled: res?.kpis?.supplyBilledRaw !== undefined ? res?.kpis?.supplyBilledRaw : ((res?.kpis?.supplyBilled || 0) * 1e7),
-        erectionBilled: res?.kpis?.erectionBilledRaw !== undefined ? res?.kpis?.erectionBilledRaw : ((res?.kpis?.erectionBilled || 0) * 1e7),
-        retentionBilled: res?.kpis?.retentionBilledRaw !== undefined ? res?.kpis?.retentionBilledRaw : ((res?.kpis?.retentionBilled || 0) * 1e7),
-        supply60Billed: res?.kpis?.supply60BilledRaw !== undefined ? res?.kpis?.supply60BilledRaw : ((res?.kpis?.supply60Billed || 0) * 1e7),
-        supply60Count: res?.kpis?.supply60Count || 0,
-        supply60BaseAmount: res?.kpis?.supply60BaseAmount || 0,
-        supply60GstAmount: res?.kpis?.supply60GstAmount || 0,
-        supply30Billed: res?.kpis?.supply30BilledRaw !== undefined ? res?.kpis?.supply30BilledRaw : ((res?.kpis?.supply30Billed || 0) * 1e7),
-        supply30Count: res?.kpis?.supply30Count || 0,
-        supply30BaseAmount: res?.kpis?.supply30BaseAmount || 0,
-        supply30GstAmount: res?.kpis?.supply30GstAmount || 0,
-        erection90Billed: res?.kpis?.erection90BilledRaw !== undefined ? res?.kpis?.erection90BilledRaw : ((res?.kpis?.erection90Billed || 0) * 1e7),
-        erection90Count: res?.kpis?.erection90Count || 0,
-        erection90BaseAmount: res?.kpis?.erection90BaseAmount || 0,
-        erection90GstAmount: res?.kpis?.erection90GstAmount || 0,
-        contractorBilled: res?.kpis?.contractorBilledRaw !== undefined ? res?.kpis?.contractorBilledRaw : ((res?.kpis?.contractorBilled || 0) * 1e7),
-        contractorCount: res?.kpis?.contractorCount || 0,
-        contractorBaseAmount: res?.kpis?.contractorBaseAmount || 0,
-        contractorGstAmount: res?.kpis?.contractorGstAmount || 0,
-        supplyCount: res?.kpis?.supplyCount || 0,
-        erectionCount: res?.kpis?.erectionCount || 0,
-        retentionCount: res?.kpis?.retentionCount || 0,
-        totalBillingCount: res?.kpis?.totalBillingCount || (res?.kpis?.supplyCount || 0) + (res?.kpis?.erectionCount || 0),
-        supplyBaseAmount: res?.kpis?.supplyBaseAmount || 0,
-        supplyGstAmount: res?.kpis?.supplyGstAmount || 0,
-        erectionBaseAmount: res?.kpis?.erectionBaseAmount || 0,
-        erectionGstAmount: res?.kpis?.erectionGstAmount || 0,
-        billingCircles: res?.kpis?.billingCircles || [],
-        poPending: res?.kpis?.poPending || 0,
-        poCleared: res?.kpis?.poCleared || 0,
-        workflow: res?.workflow || {}
-      });
+      setApiKpis(mapApiKpis(res));
     } catch (e) {
       console.error('Error refreshing live data:', e);
     } finally {
@@ -545,51 +570,7 @@ export default function OperationsHub() {
     setKpiLoading(true);
     fetchCeoDashboardData(filters).then((res: any) => {
       if (!active) return;
-      setApiKpis({
-        piCount: res?.kpis?.piCount || 0,
-        val: res?.kpis?.piValue || 0,
-        qty: res?.kpis?.piQty || 0,
-        availableStock: res?.kpis?.physicalStock || 0,
-        totalInwardQty: res?.kpis?.totalInwardQty || 0,
-        totalTransferInQty: res?.kpis?.totalTransferInQty || 0,
-        totalTransferOutQty: res?.kpis?.totalTransferOutQty || 0,
-        inTransitQty: res?.kpis?.inTransitQty !== undefined ? res.kpis.inTransitQty : ((res?.kpis?.totalTransferOutQty || 0) - (res?.kpis?.totalTransferInQty || 0)),
-        transitDetails: res?.kpis?.transitDetails || [],
-        materialIssued: res?.kpis?.materialIssued || 0,
-        woCount: res?.kpis?.woCount || 0,
-        totalWoValue: res?.kpis?.totalWoValueRaw !== undefined ? res?.kpis?.totalWoValueRaw : ((res?.kpis?.totalWoValue || 0) * 1e7),
-        supplyBilled: res?.kpis?.supplyBilledRaw !== undefined ? res?.kpis?.supplyBilledRaw : ((res?.kpis?.supplyBilled || 0) * 1e7),
-        erectionBilled: res?.kpis?.erectionBilledRaw !== undefined ? res?.kpis?.erectionBilledRaw : ((res?.kpis?.erectionBilled || 0) * 1e7),
-        retentionBilled: res?.kpis?.retentionBilledRaw !== undefined ? res?.kpis?.retentionBilledRaw : ((res?.kpis?.retentionBilled || 0) * 1e7),
-        supply60Billed: res?.kpis?.supply60BilledRaw !== undefined ? res?.kpis?.supply60BilledRaw : ((res?.kpis?.supply60Billed || 0) * 1e7),
-        supply60Count: res?.kpis?.supply60Count || 0,
-        supply60BaseAmount: res?.kpis?.supply60BaseAmount || 0,
-        supply60GstAmount: res?.kpis?.supply60GstAmount || 0,
-        supply30Billed: res?.kpis?.supply30BilledRaw !== undefined ? res?.kpis?.supply30BilledRaw : ((res?.kpis?.supply30Billed || 0) * 1e7),
-        supply30Count: res?.kpis?.supply30Count || 0,
-        supply30BaseAmount: res?.kpis?.supply30BaseAmount || 0,
-        supply30GstAmount: res?.kpis?.supply30GstAmount || 0,
-        erection90Billed: res?.kpis?.erection90BilledRaw !== undefined ? res?.kpis?.erection90BilledRaw : ((res?.kpis?.erection90Billed || 0) * 1e7),
-        erection90Count: res?.kpis?.erection90Count || 0,
-        erection90BaseAmount: res?.kpis?.erection90BaseAmount || 0,
-        erection90GstAmount: res?.kpis?.erection90GstAmount || 0,
-        contractorBilled: res?.kpis?.contractorBilledRaw !== undefined ? res?.kpis?.contractorBilledRaw : ((res?.kpis?.contractorBilled || 0) * 1e7),
-        contractorCount: res?.kpis?.contractorCount || 0,
-        contractorBaseAmount: res?.kpis?.contractorBaseAmount || 0,
-        contractorGstAmount: res?.kpis?.contractorGstAmount || 0,
-        supplyCount: res?.kpis?.supplyCount || 0,
-        erectionCount: res?.kpis?.erectionCount || 0,
-        retentionCount: res?.kpis?.retentionCount || 0,
-        totalBillingCount: res?.kpis?.totalBillingCount || (res?.kpis?.supplyCount || 0) + (res?.kpis?.erectionCount || 0),
-        supplyBaseAmount: res?.kpis?.supplyBaseAmount || 0,
-        supplyGstAmount: res?.kpis?.supplyGstAmount || 0,
-        erectionBaseAmount: res?.kpis?.erectionBaseAmount || 0,
-        erectionGstAmount: res?.kpis?.erectionGstAmount || 0,
-        billingCircles: res?.kpis?.billingCircles || [],
-        poPending: res?.kpis?.poPending || 0,
-        poCleared: res?.kpis?.poCleared || 0,
-        workflow: res?.workflow || {}
-      });
+      setApiKpis(mapApiKpis(res));
     }).catch(console.error).finally(() => {
       if (active) setKpiLoading(false);
     });
@@ -1963,6 +1944,270 @@ export default function OperationsHub() {
                       <div className="mt-2 pt-1.5 border-t border-purple-50 flex items-center justify-between">
                         <span className="text-[10px] uppercase font-bold text-purple-700">Total Billed:</span>
                         <span className="text-xs font-extrabold text-purple-900">₹{cr(c.totalAmount)} Cr</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* DI Math & Audit Breakdown */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-blue-600" /> DI Math & Audit Breakdown
+            </div>
+            <div className="text-xs text-slate-500 flex items-center gap-2">
+              <span className="font-medium text-slate-400">Balance DI Qty:</span>
+              <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+                {inr(apiKpis.diBalanceQty)} ({apiKpis.diTotalCount} DIs)
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>Total DI Qty</span>
+                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diTotalQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Active: {apiKpis.diActiveCount} | Draft: {apiKpis.diDraftCount}</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
+                  <span>− Store Inward Qty</span>
+                  <span className="text-[9px] bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diInwardCount} Inwards</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diInwardQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Received in Store</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-amber-700 mb-1 flex items-center justify-between">
+                  <span>DI Pending MHROV</span>
+                  <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded font-semibold">Line Item</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diPendingMhrovQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Awaiting MHROV on DIs</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-blue-50 p-3 rounded-lg border border-blue-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-blue-700 mb-1 flex items-center justify-between">
+                  <span>= Balance DI Qty</span>
+                  <span className="text-[9px] bg-blue-200/80 text-blue-900 px-1.5 py-0.2 rounded font-bold">Pending Inward</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-24 bg-blue-200/60 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-blue-800">{inr(apiKpis.diBalanceQty)}</div>
+                    <div className="text-[10px] text-blue-600 font-semibold mt-0.5">DI Qty − Store Inward</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {apiKpis.diCircles && apiKpis.diCircles.length > 0 && (
+            <div className="mt-3 bg-blue-50/40 p-3 rounded-lg border border-blue-100/60 w-full text-left">
+              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-bold text-blue-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
+                  Circle-Wise DI Reconciliation Ledger
+                </span>
+                <span className="text-[10px] text-slate-500 font-normal">
+                  Verified against Dispatch Instructions (Active/Draft) and Store Inward Entries
+                </span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {apiKpis.diCircles.map((c: any, idx: number) => {
+                  const pct = apiKpis.diTotalQty > 0 ? ((c.diQty / apiKpis.diTotalQty) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={idx} className="bg-white border border-blue-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">{pct}%</span>
+                        </div>
+                        <div className="space-y-1 text-[11px]">
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Total DI Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.diQty || 0)} <span className="text-[9px] text-slate-400">({c.diCount || 0})</span></span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Store Inward Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.inwardQty || 0)} <span className="text-[9px] text-slate-400">({c.inwardCount || 0})</span></span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Pending MHROV:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.pendingMhrovQty || 0)}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-2 pt-1.5 border-t border-blue-50 flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-blue-700">Balance DI Qty:</span>
+                        <span className="text-xs font-extrabold text-blue-900">{inr(c.balanceDiQty || 0)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* MHROV Math & Audit Breakdown */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-teal-600" /> MHROV Math & Audit Breakdown
+            </div>
+            <div className="text-xs text-slate-500 flex items-center gap-2">
+              <span className="font-medium text-slate-400">Balance MHROV Qty:</span>
+              <span className="font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-100">
+                {inr(apiKpis.mhrovBalanceQty)} ({apiKpis.mhrovDoneCount + apiKpis.mhrovPendingCount} MHROVs)
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>Store Inward Qty</span>
+                  <span className="text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovInwardCount} Inwards</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovInwardQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Total Eligible Inward</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                  <span>− MHROV Done Qty</span>
+                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovDoneCount} Done</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovDoneQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Completed & Certified</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-amber-700 mb-1 flex items-center justify-between">
+                  <span>Pending / In-Progress</span>
+                  <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovPendingCount} Pending</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovPendingQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Awaiting Signature / Done</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-teal-50 p-3 rounded-lg border border-teal-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-teal-700 mb-1 flex items-center justify-between">
+                  <span>= Balance MHROV Qty</span>
+                  <span className="text-[9px] bg-teal-200/80 text-teal-900 px-1.5 py-0.2 rounded font-bold">Pending MHROV</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-24 bg-teal-200/60 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-teal-800">{inr(apiKpis.mhrovBalanceQty)}</div>
+                    <div className="text-[10px] text-teal-600 font-semibold mt-0.5">Inward Qty − MHROV Done</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {apiKpis.mhrovCircles && apiKpis.mhrovCircles.length > 0 && (
+            <div className="mt-3 bg-teal-50/40 p-3 rounded-lg border border-teal-100/60 w-full text-left">
+              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-bold text-teal-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />
+                  Circle-Wise MHROV Reconciliation Ledger
+                </span>
+                <span className="text-[10px] text-slate-500 font-normal">
+                  Verified against Store Inward Entries and MHROV Register (Done & Pending)
+                </span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {apiKpis.mhrovCircles.map((c: any, idx: number) => {
+                  const pct = apiKpis.mhrovInwardQty > 0 ? ((c.mhrovDoneQty / apiKpis.mhrovInwardQty) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={idx} className="bg-white border border-teal-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">{pct}% Done</span>
+                        </div>
+                        <div className="space-y-1 text-[11px]">
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Store Inward Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.inwardQty || 0)} <span className="text-[9px] text-slate-400">({c.inwardCount || 0})</span></span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>MHROV Done Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.mhrovDoneQty || 0)} <span className="text-[9px] text-slate-400">({c.mhrovDoneCount || 0})</span></span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Pending MHROV:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.mhrovPendingQty || 0)} <span className="text-[9px] text-slate-400">({c.mhrovPendingCount || 0})</span></span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-2 pt-1.5 border-t border-teal-50 flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-teal-700">Balance MHROV:</span>
+                        <span className="text-xs font-extrabold text-teal-900">{inr(c.balanceMhrovQty || 0)}</span>
                       </div>
                     </div>
                   );

@@ -943,6 +943,9 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
 
     for await (const r of parser) {
       const row = r as any;
+      const hasAnyValue = Object.values(row).some(val => val !== null && val !== undefined && String(val).trim() !== '');
+      if (!hasAnyValue) continue;
+
       const nRow: any = {};
       for (const key of Object.keys(row)) {
         nRow[key.toLowerCase().replace(/[^a-z0-9]/g, '')] = row[key];
@@ -1249,8 +1252,9 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
               dli.itemName === li.itemName;
             if (!itemMatch) return false;
             
-            const circleMatch = (!dli.circle || !li.circle || dli.circle.trim().toLowerCase() === li.circle.trim().toLowerCase());
-            const packageMatch = (!dli.package || !li.package || dli.package.trim().toLowerCase() === li.package.trim().toLowerCase());
+            const normStr = (v?: string) => (v || '').replace(/\s+/g, '').toLowerCase();
+            const circleMatch = (!dli.circle || !li.circle || normStr(dli.circle) === normStr(li.circle));
+            const packageMatch = (!dli.package || !li.package || normStr(dli.package) === normStr(li.package));
             const loaMatch = (!dli.loaSerialNo || !li.loaSerialNo || String(dli.loaSerialNo).trim() === String(li.loaSerialNo).trim());
             return circleMatch && packageMatch && loaMatch;
           });

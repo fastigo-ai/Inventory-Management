@@ -1890,29 +1890,28 @@ export const getVendorItemisedSummary = asyncHandler(async (req: Request, res: R
     return res.status(400).json(new ApiResponse(400, null, "vendorName is required"));
   }
 
-  const matchQuery: any = { 
-    status: { $ne: 'Cancelled' }
-  };
-  
-  if (vendorName !== 'All Vendors') {
-    matchQuery.vendorName = vendorName;
-  }
-  
-  const lineItemMatch: any = {};
-  
-  if (circles) {
-    const circleArray = (circles as string).split(',').map(c => c.trim());
-    lineItemMatch['lineItems.circle'] = { $in: circleArray };
-  }
+  const isAllVendors = vendorName === 'All Vendors';
+  const normStr = (v?: any) => String(v || '').replace(/\s+/g, '').toLowerCase();
+  const circleFilterSet = circles && circles !== 'All Circles'
+    ? new Set((circles as string).split(',').map(c => c.trim().toLowerCase()).filter(Boolean))
+    : null;
+  const normPkgFilter = pkg && pkg !== 'All Packages' ? normStr(pkg) : null;
+  const normSubcircleFilter = subcircle && subcircle !== 'All Sub-Circles' ? String(subcircle).trim().toLowerCase() : null;
+  const searchStr = search ? String(search).trim().toLowerCase() : '';
 
+  const matchQuery: any = { status: { $ne: 'Cancelled' } };
+  if (!isAllVendors) matchQuery.vendorName = vendorName;
+
+  const lineItemMatch: any = {};
+  if (circleFilterSet) {
+    lineItemMatch['lineItems.circle'] = { $in: (circles as string).split(',').map(c => c.trim()) };
+  }
   if (pkg && pkg !== 'All Packages') {
     lineItemMatch['lineItems.package'] = pkg;
   }
-
   if (subcircle && subcircle !== 'All Sub-Circles') {
     lineItemMatch['lineItems.subcircle'] = subcircle;
   }
-  
   if (search) {
     lineItemMatch['$or'] = [
       { 'lineItems.tempCode': new RegExp(`^${search}$`, 'i') },
@@ -1929,62 +1928,262 @@ export const getVendorItemisedSummary = asyncHandler(async (req: Request, res: R
     $group: {
       _id: {
         tempCode: "$lineItems.tempCode",
-        loaSerialNo: vendorName === 'All Vendors' ? "-" : "$lineItems.loaSerialNo",
         itemName: "$lineItems.itemName"
       },
       description: { $first: "$lineItems.description" },
-      totalInvQty: { $sum: "$lineItems.quantity" }
+      totalInvQty: { $sum: "$lineItems.quantity" },
+      invoiceNumbers: { $addToSet: "$invoiceNumber" }
     }
   });
 
-  const piSummaries = await PurchaseInvoice.aggregate(piPipeline);
+  const diQuery: any = { status: { $ne: 'Cancelled' }, isDeleted: { $ne: true } };
+  if (!isAllVendors) diQuery.vendorName = vendorName;
 
-  const masterItems = await Item.find({ isDeleted: false }).lean();
-  const masterMap = new Map();
-  masterItems.forEach(mi => {
-    const tempCode = String(mi.dynamicData?.tempCode).trim();
+  const [piSummaries, masterItems, allDis, allMhrovs, allClientBills, allContractorInvoices] = await Promise.all([
+    PurchaseInvoice.aggregate(piPipeline),
+    Item.find({ isDeleted: false }).lean(),
+    DI.find(diQuery, { _id: 1, circle: 1, package: 1, lineItems: 1 }).lean(),
+    Mhrov.find({ status: { $ne: 'Cancelled' } }, { circle: 1, package: 1, items: 1 }).lean(),
+    ClientBill.find({ billType: 'Supply', status: { $nin: ['Rejected', 'Cancelled'] as any[] } }, { circle: 1, package: 1, stage: 1, items: 1 }).lean(),
+    ContractorInvoice.find({ status: { $nin: ['Rejected', 'Cancelled'] as any[] } }, { circle: 1, package: 1, stage: 1, legacyMetadata: 1, billingCategory: 1, lineItems: 1, items: 1 }).lean()
+  ]);
+
+  const masterMap = new Map<string, any[]>();
+  const itemIdToMeta = new Map<string, { tempCode: string; loaSerialNo: string; itemName: string; description: string; circle: string; package: string }>();
+
+  masterItems.forEach((mi: any) => {
+    const d = mi.dynamicData || {};
+    const tempCode = String(d.tempCode || '').trim();
+    const loaSerialNo = String(d.loaSerialNo || d.sku || d.loaSrNo || '').trim();
+    const itemName = String(d.name || d.itemName || '').trim();
+    const description = String(d.description || d.name || '').trim();
+    const circle = String(d.circle || '').trim();
+    const pkgVal = String(d.package || '').trim();
+
+    itemIdToMeta.set(mi._id.toString(), { tempCode, loaSerialNo, itemName, description, circle, package: pkgVal });
     if (tempCode) {
       if (!masterMap.has(tempCode)) masterMap.set(tempCode, []);
-      masterMap.get(tempCode).push(mi.dynamicData);
+      masterMap.get(tempCode)!.push(d);
     }
   });
 
-  const itemMap = new Map();
-  const getKey = (id: any) => `${id.tempCode || ''}-${id.itemName || ''}-${id.loaSerialNo || ''}`;
+  const matchesActiveFilters = (circ?: string, pkgVal?: string, subcirc?: string, tc?: string, name?: string) => {
+    if (circleFilterSet) {
+      const cLower = String(circ || '').trim().toLowerCase();
+      if (!cLower || !circleFilterSet.has(cLower)) return false;
+    }
+    if (normPkgFilter) {
+      const pNorm = normStr(pkgVal);
+      if (!pNorm || pNorm !== normPkgFilter) return false;
+    }
+    if (normSubcircleFilter) {
+      const sLower = String(subcirc || '').trim().toLowerCase();
+      if (!sLower || sLower !== normSubcircleFilter) return false;
+    }
+    if (searchStr) {
+      const tcMatch = String(tc || '').trim().toLowerCase() === searchStr;
+      const nameMatch = String(name || '').toLowerCase().includes(searchStr);
+      if (!tcMatch && !nameMatch) return false;
+    }
+    return true;
+  };
 
-  piSummaries.forEach(pi => {
-    const key = getKey(pi._id);
-    let totalLoaQty = 0;
-    
-    const masterRows = masterMap.get(String(pi._id.tempCode).trim()) || [];
-    masterRows.forEach((masterData: any) => {
-      // Filter by Package if a specific package is selected
-      if (pkg && pkg !== 'All Packages') {
-        const normPkg = String(pkg).replace(/\s/g, '');
-        const normMasterPkg = String(masterData.package).replace(/\s/g, '');
-        if (normPkg !== normMasterPkg) return;
+  // Vendor-specific invoice numbers and DI IDs for MRHOV attribution
+  const vendorInvoiceSet = new Set<string>();
+  piSummaries.forEach((pi: any) => {
+    (pi.invoiceNumbers || []).forEach((invNo: any) => {
+      if (invNo) vendorInvoiceSet.add(String(invNo).trim().toLowerCase());
+    });
+  });
+  const vendorDiIdSet = new Set<string>(allDis.map((d: any) => d._id.toString()));
+
+  // Key by tempCode
+  const makeBucketKey = (tc: string) => `${tc}`;
+
+  // 1. Aggregate DI Qty
+  const diQtyMap = new Map<string, { qty: number; itemName: string; description: string; tempCode: string }>();
+  allDis.forEach((di: any) => {
+    (di.lineItems || []).forEach((li: any) => {
+      const meta = li.itemId ? itemIdToMeta.get(li.itemId.toString()) : undefined;
+      const tc = String(li.tempCode || meta?.tempCode || '').trim();
+      const name = String(li.itemName || meta?.itemName || '').trim();
+      const desc = String(li.description || meta?.description || name).trim();
+      const circ = li.circle || di.circle || meta?.circle || '';
+      const pkgVal = li.package || di.package || meta?.package || '';
+      const subcirc = li.subcircle || '';
+      const qty = Number(li.quantity || 0);
+
+      if (!tc || qty <= 0) return;
+      if (!matchesActiveFilters(circ, pkgVal, subcirc, tc, name)) return;
+
+      const bKey = makeBucketKey(tc);
+      const cur = diQtyMap.get(bKey) || { qty: 0, itemName: name, description: desc, tempCode: tc };
+      cur.qty += qty;
+      diQtyMap.set(bKey, cur);
+    });
+  });
+
+  // 2. Aggregate MRHOV Qty
+  const mhrovQtyMap = new Map<string, number>();
+  allMhrovs.forEach((m: any) => {
+    (m.items || []).forEach((it: any) => {
+      const qty = Number(it.mhrovDoneQty || 0);
+      if (qty <= 0) return;
+
+      if (!isAllVendors) {
+        const invMatch = it.invoiceNo && vendorInvoiceSet.has(String(it.invoiceNo).trim().toLowerCase());
+        const diMatch = it.diId && vendorDiIdSet.has(it.diId.toString());
+        if (!invMatch && !diMatch) return;
       }
 
-      // Filter by Circle if specific circles are selected, else sum total loaQuantity
-      if (circles && circles !== 'All Circles') {
-        const circleArray = (circles as string).split(',').map(c => c.trim().toLowerCase());
-        if (circleArray.includes('solan')) totalLoaQty += Number(masterData.solanLoaQuantity) || 0;
-        if (circleArray.includes('nahan')) totalLoaQty += Number(masterData.nahanLoaQuantity) || 0;
-        if (circleArray.includes('rampur')) totalLoaQty += Number(masterData.rampurLoaQuantity) || 0;
-        if (circleArray.includes('rohru')) totalLoaQty += Number(masterData.rohruLoaQuantity) || 0;
+      const meta = it.itemId ? itemIdToMeta.get(it.itemId.toString()) : undefined;
+      const tc = String(it.tempCode || meta?.tempCode || '').trim();
+      const name = meta?.itemName || '';
+      const circ = m.circle || meta?.circle || '';
+      const pkgVal = m.package || meta?.package || '';
+
+      if (!tc) return;
+      if (!matchesActiveFilters(circ, pkgVal, '', tc, name)) return;
+
+      const bKey = makeBucketKey(tc);
+      mhrovQtyMap.set(bKey, (mhrovQtyMap.get(bKey) || 0) + qty);
+    });
+  });
+
+  // 3. Aggregate Client Bill Qty (Supply: 60%, 30%, 10%)
+  const clientBillMap = new Map<string, { s60: number; s30: number; s10: number }>();
+  allClientBills.forEach((cb: any) => {
+    const stageStr = String(cb.stage || '').toLowerCase();
+    (cb.items || []).forEach((it: any) => {
+      const qty = Number(it.raBillQty || it.sourceDoneQty || 0);
+      if (qty <= 0) return;
+
+      const meta = it.itemId ? itemIdToMeta.get(it.itemId.toString()) : undefined;
+      const tc = String(it.tempCode || meta?.tempCode || '').trim();
+      const name = String(it.itemName || meta?.itemName || '').trim();
+      const circ = it.circle || cb.circle || meta?.circle || '';
+      const pkgVal = it.package || cb.package || meta?.package || '';
+
+      if (!tc) return;
+      if (!matchesActiveFilters(circ, pkgVal, '', tc, name)) return;
+
+      const bKey = makeBucketKey(tc);
+      const cur = clientBillMap.get(bKey) || { s60: 0, s30: 0, s10: 0 };
+      if (stageStr.includes('30')) cur.s30 += qty;
+      else if (stageStr.includes('10')) cur.s10 += qty;
+      else cur.s60 += qty;
+      clientBillMap.set(bKey, cur);
+    });
+  });
+
+  // 4. Aggregate Erection Bill Qty (90%, 10%) & Contractor Bill Qty
+  const erectionBillMap = new Map<string, { e90: number; e10: number }>();
+  const contractorBillQtyMap = new Map<string, number>();
+  allContractorInvoices.forEach((ci: any) => {
+    const isErection = String(ci.billingCategory || '').toLowerCase().includes('erection');
+    const stageStr = String(ci.stage || '').toLowerCase();
+    const docCirc = ci.legacyMetadata?.circle || ci.circle || '';
+    const docPkg = ci.legacyMetadata?.package || ci.package || '';
+    const lines = ci.lineItems || ci.items || [];
+
+    lines.forEach((li: any) => {
+      const qty = Number(li.erectedQty || li.jmcDoneQty || li.quantity || li.raBillQty || 0);
+      if (qty <= 0) return;
+
+      const meta = li.itemId ? itemIdToMeta.get(li.itemId.toString()) : undefined;
+      const tc = String(li.tempCode || meta?.tempCode || '').trim();
+      const name = String(li.description || meta?.itemName || '').trim();
+      const circ = li.circle || docCirc || meta?.circle || '';
+      const pkgVal = li.package || docPkg || meta?.package || '';
+
+      if (!tc) return;
+      if (!matchesActiveFilters(circ, pkgVal, '', tc, name)) return;
+
+      const bKey = makeBucketKey(tc);
+      if (isErection) {
+        const cur = erectionBillMap.get(bKey) || { e90: 0, e10: 0 };
+        if (stageStr.includes('10')) cur.e10 += qty;
+        else cur.e90 += qty;
+        erectionBillMap.set(bKey, cur);
+      } else {
+        contractorBillQtyMap.set(bKey, (contractorBillQtyMap.get(bKey) || 0) + qty);
+      }
+    });
+  });
+
+  const computeLoaQty = (tc: string) => {
+    let totalLoaQty = 0;
+    const masterRows = masterMap.get(tc) || [];
+    masterRows.forEach((masterData: any) => {
+      if (normPkgFilter) {
+        const normMasterPkg = normStr(masterData.package);
+        if (normPkgFilter !== normMasterPkg) return;
+      }
+      if (circleFilterSet) {
+        if (circleFilterSet.has('solan')) totalLoaQty += Number(masterData.solanLoaQuantity) || 0;
+        if (circleFilterSet.has('nahan')) totalLoaQty += Number(masterData.nahanLoaQuantity) || 0;
+        if (circleFilterSet.has('rampur')) totalLoaQty += Number(masterData.rampurLoaQuantity) || 0;
+        if (circleFilterSet.has('rohru')) totalLoaQty += Number(masterData.rohruLoaQuantity) || 0;
       } else {
         totalLoaQty += Number(masterData.loaQuantity) || 0;
       }
     });
+    return totalLoaQty;
+  };
+
+  const itemMap = new Map<string, any>();
+  const getKey = (tc: any, itemName: any) => `${tc || ''}-${itemName || ''}`;
+
+  piSummaries.forEach((pi: any) => {
+    const tc = String(pi._id.tempCode || '').trim();
+    const key = getKey(tc, pi._id.itemName);
+    const bKey = makeBucketKey(tc);
+    const cb = clientBillMap.get(bKey) || { s60: 0, s30: 0, s10: 0 };
+    const eb = erectionBillMap.get(bKey) || { e90: 0, e10: 0 };
 
     itemMap.set(key, {
-      tempCode: pi._id.tempCode,
-      loaSerialNo: pi._id.loaSerialNo,
+      tempCode: tc,
       itemName: pi._id.itemName,
       description: pi.description,
-      totalLoaQty,
-      totalInvQty: pi.totalInvQty
+      totalLoaQty: computeLoaQty(tc),
+      totalInvQty: pi.totalInvQty || 0,
+      totalDiQty: diQtyMap.get(bKey)?.qty || 0,
+      totalMhrovQty: mhrovQtyMap.get(bKey) || 0,
+      clientBill60Qty: cb.s60,
+      clientBill30Qty: cb.s30,
+      clientBill10Qty: cb.s10,
+      erectionBill90Qty: eb.e90,
+      erectionBill10Qty: eb.e10,
+      totalContractorBillQty: contractorBillQtyMap.get(bKey) || 0
     });
+  });
+
+  // Include DI-only items that do not have PurchaseInvoices yet
+  diQtyMap.forEach((diInfo, bKey) => {
+    const alreadyExists = Array.from(itemMap.values()).some(
+      (r) => makeBucketKey(r.tempCode) === bKey
+    );
+    if (!alreadyExists) {
+      const key = getKey(diInfo.tempCode, diInfo.itemName);
+      const cb = clientBillMap.get(bKey) || { s60: 0, s30: 0, s10: 0 };
+      const eb = erectionBillMap.get(bKey) || { e90: 0, e10: 0 };
+
+      itemMap.set(key, {
+        tempCode: diInfo.tempCode,
+        itemName: diInfo.itemName,
+        description: diInfo.description,
+        totalLoaQty: computeLoaQty(diInfo.tempCode),
+        totalInvQty: 0,
+        totalDiQty: diInfo.qty,
+        totalMhrovQty: mhrovQtyMap.get(bKey) || 0,
+        clientBill60Qty: cb.s60,
+        clientBill30Qty: cb.s30,
+        clientBill10Qty: cb.s10,
+        erectionBill90Qty: eb.e90,
+        erectionBill10Qty: eb.e10,
+        totalContractorBillQty: contractorBillQtyMap.get(bKey) || 0
+      });
+    }
   });
 
   const summaries = Array.from(itemMap.values()).sort((a, b) => {

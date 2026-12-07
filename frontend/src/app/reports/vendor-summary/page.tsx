@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { api } from '@/shared/api/axios';
-import { Building2, ArrowLeft, Search, FileDown, Download } from 'lucide-react';
+import { Building2, ArrowLeft, Search, FileDown, Download, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
@@ -40,6 +40,7 @@ export default function VendorSummary() {
 
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   // Fetch list of vendors for the dropdown
   useEffect(() => {
@@ -97,7 +98,7 @@ export default function VendorSummary() {
     };
 
     fetchData();
-  }, [debouncedFilters]);
+  }, [debouncedFilters, refreshTick]);
 
   // Reset page to 1 when filters change (ignoring page/limit changes)
   useEffect(() => {
@@ -138,22 +139,29 @@ export default function VendorSummary() {
     
     autoTable(doc, {
       startY: 28,
-      head: [['TEMP CODE', 'LOA SERIAL NO.', 'ITEM NAME', 'ITEM DESCRIPTION', 'TOTAL INV QTY', 'TOTAL LOA QTY']],
+      head: [['TEMP CODE', 'ITEM NAME', 'ITEM DESCRIPTION', 'TOTAL INV QTY', 'TOTAL LOA QTY', 'TOTAL DI QTY', 'TOTAL MRHOV QTY', 'CLIENT BILL 60%', 'CLIENT BILL 30%', 'CLIENT BILL 10%', 'ERECTION BILL 90%', 'ERECTION BILL 10%', 'CONTRACTOR BILL QTY']],
       body: exportData.map((row: any) => [
         row.tempCode || '-',
-        row.loaSerialNo || '-',
         row.itemName || '-',
         row.description || '-',
         row.totalInvQty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
-        row.totalLoaQty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0'
+        row.totalLoaQty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
+        row.totalDiQty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
+        row.totalMhrovQty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
+        row.clientBill60Qty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
+        row.clientBill30Qty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
+        row.clientBill10Qty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
+        row.erectionBill90Qty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
+        row.erectionBill10Qty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
+        row.totalContractorBillQty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0'
       ]),
-      headStyles: { fillColor: [226, 239, 217], textColor: [51, 65, 85], fontStyle: 'bold' },
+      headStyles: { fillColor: [226, 239, 217], textColor: [51, 65, 85], fontStyle: 'bold', fontSize: 6.5 },
+      styles: { fontSize: 6.5 },
       didParseCell: function(data) {
         if (data.section === 'head') {
           if (data.column.index === 0) data.cell.styles.fillColor = [248, 203, 173]; // #f8cbad
-          if (data.column.index === 1) data.cell.styles.fillColor = [255, 230, 153]; // #ffe699
-          if (data.column.index === 2) data.cell.styles.fillColor = [189, 215, 238]; // #bdd7ee
-          if (data.column.index === 3 || data.column.index === 4 || data.column.index === 5) data.cell.styles.fillColor = [221, 235, 247]; // #ddebf7
+          if (data.column.index === 1) data.cell.styles.fillColor = [189, 215, 238]; // #bdd7ee
+          if (data.column.index >= 2) data.cell.styles.fillColor = [221, 235, 247]; // #ddebf7
         }
       }
     });
@@ -165,11 +173,18 @@ export default function VendorSummary() {
     const exportData = await fetchAllForExport();
     const wsData = exportData.map((row: any) => ({
       'TEMP CODE': row.tempCode || '-',
-      'LOA SERIAL NO.': row.loaSerialNo || '-',
       'ITEM NAME': row.itemName || '-',
       'ITEM DESCRIPTION': row.description || '-',
       'TOTAL INV QTY': row.totalInvQty || 0,
-      'TOTAL LOA QTY': row.totalLoaQty || 0
+      'TOTAL LOA QTY': row.totalLoaQty || 0,
+      'TOTAL DI QTY': row.totalDiQty || 0,
+      'TOTAL MRHOV QTY': row.totalMhrovQty || 0,
+      'CLIENT BILL 60%': row.clientBill60Qty || 0,
+      'CLIENT BILL 30%': row.clientBill30Qty || 0,
+      'CLIENT BILL 10%': row.clientBill10Qty || 0,
+      'ERECTION BILL 90%': row.erectionBill90Qty || 0,
+      'ERECTION BILL 10%': row.erectionBill10Qty || 0,
+      'CONTRACTOR BILL QTY': row.totalContractorBillQty || 0
     }));
     const ws = XLSX.utils.json_to_sheet(wsData);
     const wb = XLSX.utils.book_new();
@@ -198,6 +213,14 @@ export default function VendorSummary() {
             </div>
             
             <div className="flex items-center gap-3">
+              <button 
+                onClick={() => setRefreshTick(t => t + 1)}
+                disabled={loading}
+                className="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-medium rounded-lg shadow-sm transition-colors"
+              >
+                <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                Refresh Live
+              </button>
               <button 
                 onClick={handleExportExcel}
                 className="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors"
@@ -333,26 +356,33 @@ export default function VendorSummary() {
               <thead className="bg-[#e2efd9] text-slate-700 font-bold border-b border-[#c5e0b4] tracking-wider text-[11px]">
                 <tr>
                   <th className="px-6 py-4 whitespace-nowrap border-r border-[#c5e0b4] bg-[#f8cbad]">TEMP CODE</th>
-                  <th className="px-6 py-4 whitespace-nowrap border-r border-[#c5e0b4] bg-[#ffe699]">LOA SERIAL NO.</th>
                   <th className="px-6 py-4 whitespace-nowrap border-r border-[#c5e0b4] bg-[#bdd7ee]">ITEM NAME</th>
                   <th className="px-6 py-4 whitespace-nowrap border-r border-[#c5e0b4] bg-[#ddebf7]">ITEM DESCRIPTION</th>
                   <th className="px-6 py-4 text-right whitespace-nowrap border-r border-[#c5e0b4] bg-[#ddebf7]">TOTAL INV QTY</th>
-                  <th className="px-6 py-4 text-right whitespace-nowrap bg-[#ddebf7]">TOTAL LOA QTY</th>
+                  <th className="px-6 py-4 text-right whitespace-nowrap border-r border-[#c5e0b4] bg-[#ddebf7]">TOTAL LOA QTY</th>
+                  <th className="px-6 py-4 text-right whitespace-nowrap border-r border-[#c5e0b4] bg-blue-50">TOTAL DI QTY</th>
+                  <th className="px-6 py-4 text-right whitespace-nowrap border-r border-[#c5e0b4] bg-cyan-50">TOTAL MRHOV QTY</th>
+                  <th className="px-6 py-4 text-right whitespace-nowrap border-r border-[#c5e0b4] bg-indigo-50">CLIENT BILL 60%</th>
+                  <th className="px-6 py-4 text-right whitespace-nowrap border-r border-[#c5e0b4] bg-indigo-50">CLIENT BILL 30%</th>
+                  <th className="px-6 py-4 text-right whitespace-nowrap border-r border-[#c5e0b4] bg-indigo-50">CLIENT BILL 10%</th>
+                  <th className="px-6 py-4 text-right whitespace-nowrap border-r border-[#c5e0b4] bg-violet-50">ERECTION BILL 90%</th>
+                  <th className="px-6 py-4 text-right whitespace-nowrap border-r border-[#c5e0b4] bg-violet-50">ERECTION BILL 10%</th>
+                  <th className="px-6 py-4 text-right whitespace-nowrap bg-purple-50">CONTRACTOR BILL QTY</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#c5e0b4]">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-slate-500 font-medium">
+                    <td colSpan={13} className="px-6 py-12 text-center text-slate-500 font-medium">
                       <div className="flex items-center justify-center gap-2">
                         <div className="w-5 h-5 rounded-full border-2 border-amber-500 border-t-transparent animate-spin"></div>
-                        Fetching Summary...
+                        Fetching Live Summary...
                       </div>
                     </td>
                   </tr>
                 ) : data.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-slate-500 font-medium bg-slate-50/50">
+                    <td colSpan={13} className="px-6 py-12 text-center text-slate-500 font-medium bg-slate-50/50">
                       No records found for this vendor.
                     </td>
                   </tr>
@@ -360,14 +390,37 @@ export default function VendorSummary() {
                   data.map((row, idx) => (
                     <tr key={idx} className="hover:bg-amber-50/30 transition-colors">
                       <td className="px-6 py-4 font-bold text-slate-800 border-r border-[#c5e0b4] bg-amber-50/10">{row.tempCode || '-'}</td>
-                      <td className="px-6 py-4 font-medium text-slate-600 border-r border-[#c5e0b4]">{row.loaSerialNo || '-'}</td>
                       <td className="px-6 py-4 font-bold text-slate-800 border-r border-[#c5e0b4]">{row.itemName || '-'}</td>
                       <td className="px-6 py-4 text-slate-500 border-r border-[#c5e0b4] text-xs">{row.description || '-'}</td>
                       <td className="px-6 py-4 text-right font-bold text-indigo-600 border-r border-[#c5e0b4]">
                         {(row.totalInvQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </td>
-                      <td className="px-6 py-4 text-right font-bold text-amber-600">
+                      <td className="px-6 py-4 text-right font-bold text-amber-600 border-r border-[#c5e0b4]">
                         {(row.totalLoaQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td className="px-6 py-4 text-right font-bold text-blue-700 border-r border-[#c5e0b4]">
+                        {(row.totalDiQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td className="px-6 py-4 text-right font-bold text-cyan-700 border-r border-[#c5e0b4]">
+                        {(row.totalMhrovQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td className="px-6 py-4 text-right font-bold text-indigo-700 border-r border-[#c5e0b4]">
+                        {(row.clientBill60Qty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td className="px-6 py-4 text-right font-bold text-indigo-700 border-r border-[#c5e0b4]">
+                        {(row.clientBill30Qty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td className="px-6 py-4 text-right font-bold text-indigo-700 border-r border-[#c5e0b4]">
+                        {(row.clientBill10Qty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td className="px-6 py-4 text-right font-bold text-violet-700 border-r border-[#c5e0b4]">
+                        {(row.erectionBill90Qty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td className="px-6 py-4 text-right font-bold text-violet-700 border-r border-[#c5e0b4]">
+                        {(row.erectionBill10Qty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td className="px-6 py-4 text-right font-bold text-purple-700">
+                        {(row.totalContractorBillQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </td>
                     </tr>
                   ))

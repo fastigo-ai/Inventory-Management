@@ -235,7 +235,10 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       packageClientBilled,
       packageLoa,
       pendingMhrovs,
-      pendingBills
+      pendingBills,
+      diCircleAgg,
+      inwardCircleAgg,
+      mhrovCircleAgg
     ] = await Promise.all([
       StoreInwardEntry.aggregate([
         { $match: baseQuery },
@@ -288,7 +291,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       Mhrov.aggregate([
         { $match: baseQuery },
         { $unwind: "$items" },
-        { $group: { _id: null, totalMhrovQty: { $sum: "$items.quantity" } } }
+        { $group: { _id: null, totalMhrovQty: { $sum: { $ifNull: ["$items.mhrovDoneQty", 0] } } } }
       ]),
 
       JmcRegister.aggregate([
@@ -688,7 +691,56 @@ export const buildCeoDashboardSummary = async (filters: any) => {
 
       Mhrov.find({ status: { $ne: 'Done' }, createdAt: { $lte: sevenDaysAgo } }).select('circle').lean(),
 
-      ContractorInvoice.find({ status: { $ne: 'Payment Processed' }, grandTotal: { $gt: 1000000 } }).sort({ grandTotal: -1 }).limit(1).lean()
+      ContractorInvoice.find({ status: { $ne: 'Payment Processed' }, grandTotal: { $gt: 1000000 } }).sort({ grandTotal: -1 }).limit(1).lean(),
+
+      DI.aggregate([
+        { $match: { ...baseQuery, status: { $ne: 'Cancelled' } } },
+        {
+          $project: {
+            circle: '$circle',
+            status: '$status',
+            diQty: { $sum: '$lineItems.quantity' },
+            pendingMhrovQty: { $sum: { $ifNull: ['$lineItems.pendingMhrovQty', 0] } }
+          }
+        },
+        {
+          $group: {
+            _id: { circle: '$circle', status: '$status' },
+            diQty: { $sum: '$diQty' },
+            pendingMhrovQty: { $sum: '$pendingMhrovQty' },
+            count: { $sum: 1 }
+          }
+        }
+      ]),
+
+      StoreInwardEntry.aggregate([
+        { $match: { ...baseQuery, status: { $ne: 'Voided' } } },
+        {
+          $group: {
+            _id: '$circle',
+            inwardQty: { $sum: { $ifNull: ['$totalQty', 0] } },
+            count: { $sum: 1 }
+          }
+        }
+      ]),
+
+      Mhrov.aggregate([
+        { $match: baseQuery },
+        {
+          $project: {
+            circle: '$circle',
+            status: '$status',
+            qty: { $sum: '$items.mhrovDoneQty' }
+          }
+        },
+        {
+          $group: {
+            _id: { circle: '$circle', status: '$status' },
+            qty: { $sum: '$qty' },
+            count: { $sum: 1 }
+          }
+        }
+      ])
     ]);
 
     const totalInwardQty = inwardAgg[0]?.totalInwardQty || 0;
@@ -889,6 +941,137 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     });
 
     const billingCircles = Object.values(circleBillingMap).sort((a, b) => b.totalAmount - a.totalAmount);
+
+    // Build DI & MHROV Circle-Wise Reconciliation Ledgers
+    const circleDiMap: Record<string, any> = {};
+    const getCircleDi = (cName: any) => {
+      const key = normalizeCircle(cName);
+      if (!circleDiMap[key]) {
+        circleDiMap[key] = {
+          circle: key,
+          diQty: 0,
+          diCount: 0,
+          activeQty: 0,
+          activeCount: 0,
+          draftQty: 0,
+          draftCount: 0,
+          inwardQty: 0,
+          inwardCount: 0,
+          pendingMhrovQty: 0,
+          balanceDiQty: 0
+        };
+      }
+      return circleDiMap[key];
+    };
+
+    const circleMhrovMap: Record<string, any> = {};
+    const getCircleMhrov = (cName: any) => {
+      const key = normalizeCircle(cName);
+      if (!circleMhrovMap[key]) {
+        circleMhrovMap[key] = {
+          circle: key,
+          inwardQty: 0,
+          inwardCount: 0,
+          mhrovDoneQty: 0,
+          mhrovDoneCount: 0,
+          mhrovPendingQty: 0,
+          mhrovPendingCount: 0,
+          balanceMhrovQty: 0
+        };
+      }
+      return circleMhrovMap[key];
+    };
+
+    let diTotalQty = 0;
+    let diTotalCount = 0;
+    let diActiveQty = 0;
+    let diActiveCount = 0;
+    let diDraftQty = 0;
+    let diDraftCount = 0;
+    let diPendingMhrovQty = 0;
+
+    diCircleAgg.forEach((d: any) => {
+      const qty = Number(d.diQty || 0);
+      const cnt = Number(d.count || 0);
+      const pend = Number(d.pendingMhrovQty || 0);
+      const isDraft = String(d._id?.status || '').toLowerCase() === 'draft';
+
+      diTotalQty += qty;
+      diTotalCount += cnt;
+      diPendingMhrovQty += pend;
+      if (isDraft) {
+        diDraftQty += qty;
+        diDraftCount += cnt;
+      } else {
+        diActiveQty += qty;
+        diActiveCount += cnt;
+      }
+
+      const bucket = getCircleDi(d._id?.circle);
+      bucket.diQty += qty;
+      bucket.diCount += cnt;
+      bucket.pendingMhrovQty += pend;
+      if (isDraft) {
+        bucket.draftQty += qty;
+        bucket.draftCount += cnt;
+      } else {
+        bucket.activeQty += qty;
+        bucket.activeCount += cnt;
+      }
+    });
+
+    let diInwardQty = 0;
+    let diInwardCount = 0;
+    inwardCircleAgg.forEach((inv: any) => {
+      const qty = Number(inv.inwardQty || 0);
+      const cnt = Number(inv.count || 0);
+      diInwardQty += qty;
+      diInwardCount += cnt;
+
+      const diBucket = getCircleDi(inv._id);
+      diBucket.inwardQty += qty;
+      diBucket.inwardCount += cnt;
+
+      const mhBucket = getCircleMhrov(inv._id);
+      mhBucket.inwardQty += qty;
+      mhBucket.inwardCount += cnt;
+    });
+
+    let mhrovDoneQty = 0;
+    let mhrovDoneCount = 0;
+    let mhrovPendingQty = 0;
+    let mhrovPendingCount = 0;
+
+    mhrovCircleAgg.forEach((m: any) => {
+      const qty = Number(m.qty || 0);
+      const cnt = Number(m.count || 0);
+      const isDone = ['done', 'approved', 'verified', 'completed'].includes(
+        String(m._id?.status || '').trim().toLowerCase()
+      );
+      const bucket = getCircleMhrov(m._id?.circle);
+
+      if (isDone) {
+        mhrovDoneQty += qty;
+        mhrovDoneCount += cnt;
+        bucket.mhrovDoneQty += qty;
+        bucket.mhrovDoneCount += cnt;
+      } else {
+        mhrovPendingQty += qty;
+        mhrovPendingCount += cnt;
+        bucket.mhrovPendingQty += qty;
+        bucket.mhrovPendingCount += cnt;
+      }
+    });
+
+    const diBalanceQty = Math.max(0, diTotalQty - diInwardQty);
+    const diCircles = Object.values(circleDiMap)
+      .map((c: any) => ({ ...c, balanceDiQty: Math.max(0, c.diQty - c.inwardQty) }))
+      .sort((a: any, b: any) => b.diQty - a.diQty);
+
+    const mhrovBalanceQty = Math.max(0, diInwardQty - mhrovDoneQty);
+    const mhrovCircles = Object.values(circleMhrovMap)
+      .map((c: any) => ({ ...c, balanceMhrovQty: Math.max(0, c.inwardQty - c.mhrovDoneQty) }))
+      .sort((a: any, b: any) => b.inwardQty - a.inwardQty);
 
     const totalWoValue = woAgg[0]?.totalValue || 0;
     const woCount = woAgg[0]?.count || 0;
@@ -1248,6 +1431,25 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         retentionCount: 0,
         totalBillingCount: supplyCount + erectionCount,
         billingCircles,
+        diTotalQty,
+        diTotalCount,
+        diActiveQty,
+        diActiveCount,
+        diDraftQty,
+        diDraftCount,
+        diInwardQty,
+        diInwardCount,
+        diBalanceQty,
+        diPendingMhrovQty,
+        diCircles,
+        mhrovInwardQty: diInwardQty,
+        mhrovInwardCount: diInwardCount,
+        mhrovDoneQty,
+        mhrovDoneCount,
+        mhrovPendingQty,
+        mhrovPendingCount,
+        mhrovBalanceQty,
+        mhrovCircles,
         piValue: totalPIValue,
         piCount: piTotal,
         piQty: totalPIQty,

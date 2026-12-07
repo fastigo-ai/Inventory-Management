@@ -245,7 +245,8 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       diCircleAgg,
       inwardCircleAgg,
       mhrovCircleAgg,
-      loaBomCircleAgg
+      loaBomCircleAgg,
+      jmcCircleAgg
     ] = await Promise.all([
       StoreInwardEntry.aggregate([
         { $match: baseQuery },
@@ -463,7 +464,8 @@ export const buildCeoDashboardSummary = async (filters: any) => {
             },
             billTotal: { $sum: { $add: ["$items.totalAmount", { $ifNull: ["$items.gstAmount", 0] }] } },
             billBase: { $sum: "$items.totalAmount" },
-            billGst: { $sum: { $ifNull: ["$items.gstAmount", 0] } }
+            billGst: { $sum: { $ifNull: ["$items.gstAmount", 0] } },
+            billQty: { $sum: { $ifNull: ["$items.raBillQty", 0] } }
           }
         },
         {
@@ -478,6 +480,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
             totalValue: { $sum: "$billTotal" },
             baseValue: { $sum: "$billBase" },
             gstValue: { $sum: "$billGst" },
+            totalQty: { $sum: "$billQty" },
             count: { $sum: 1 }
           }
         }
@@ -774,6 +777,38 @@ export const buildCeoDashboardSummary = async (filters: any) => {
             bomQty: { $sum: { $convert: { input: '$bomQty', to: 'double', onError: 0, onNull: 0 } } }
           }
         }
+      ]),
+
+      JmcRegister.aggregate([
+        { $match: baseQuery },
+        {
+          $project: {
+            circle: '$circle',
+            status: '$status',
+            jmcQty: {
+              $sum: {
+                $map: {
+                  input: { $ifNull: ['$items', []] },
+                  as: 'it',
+                  in: {
+                    $cond: [
+                      { $gt: [{ $convert: { input: '$$it.approvedQty', to: 'double', onError: 0, onNull: 0 } }, 0] },
+                      { $convert: { input: '$$it.approvedQty', to: 'double', onError: 0, onNull: 0 } },
+                      { $convert: { input: '$$it.claimedQty', to: 'double', onError: 0, onNull: 0 } }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          $group: {
+            _id: '$circle',
+            jmcQty: { $sum: '$jmcQty' },
+            count: { $sum: 1 }
+          }
+        }
       ])
     ]);
 
@@ -833,11 +868,13 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     let supply60Billed = 0;
     let supply60Base = 0;
     let supply60Gst = 0;
+    let supply60Qty = 0;
     let supply60Count = 0;
 
     let supply30Billed = 0;
     let supply30Base = 0;
     let supply30Gst = 0;
+    let supply30Qty = 0;
     let supply30Count = 0;
 
     const normalizeCircle = (c: any) => {
@@ -891,15 +928,18 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     // Process Client Bills (Supply 60% & 30%)
     clientBillAgg.forEach(b => {
       const is30 = b._id.stage === '30%';
+      const bQty = Number(b.totalQty || 0);
       if (is30) {
         supply30Billed += b.totalValue;
         supply30Base += b.baseValue;
         supply30Gst += b.gstValue;
+        supply30Qty += bQty;
         supply30Count += b.count;
       } else {
         supply60Billed += b.totalValue;
         supply60Base += b.baseValue;
         supply60Gst += b.gstValue;
+        supply60Qty += bQty;
         supply60Count += b.count;
       }
 
@@ -916,11 +956,13 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         bucket.supply30Amount += b.totalValue;
         bucket.supply30Base += b.baseValue;
         bucket.supply30Gst += b.gstValue;
+        bucket.supply30Qty = (bucket.supply30Qty || 0) + bQty;
         bucket.supply30Count += b.count;
       } else {
         bucket.supply60Amount += b.totalValue;
         bucket.supply60Base += b.baseValue;
         bucket.supply60Gst += b.gstValue;
+        bucket.supply60Qty = (bucket.supply60Qty || 0) + bQty;
         bucket.supply60Count += b.count;
       }
       bucket.supplyAmount += b.totalValue;
@@ -1139,6 +1181,103 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         balanceMhrovInwardQty: Math.max(0, c.inwardQty - c.mhrovDoneQty)
       }))
       .sort((a: any, b: any) => b.diQty - a.diQty);
+
+    // Build Supply Bill Balance Circle-Wise Reconciliation Ledger
+    const circleSupplyMap: Record<string, any> = {};
+    const getCircleSupply = (cName: any) => {
+      const key = normalizeCircle(cName);
+      if (!circleSupplyMap[key]) {
+        circleSupplyMap[key] = {
+          circle: key,
+          diQty: 0,
+          mhrovDoneQty: 0,
+          supply60Qty: 0,
+          supply60Amount: 0,
+          supply60Count: 0,
+          supply30Qty: 0,
+          supply30Amount: 0,
+          supply30Count: 0,
+          balanceSupplyMhrovQty: 0,
+          balanceSupplyDiQty: 0
+        };
+      }
+      return circleSupplyMap[key];
+    };
+
+    Object.values(circleMhrovMap).forEach((m: any) => {
+      const bucket = getCircleSupply(m.circle);
+      bucket.diQty += Number(m.diQty || 0);
+      bucket.mhrovDoneQty += Number(m.mhrovDoneQty || 0);
+    });
+    billingCircles.forEach((b: any) => {
+      const bucket = getCircleSupply(b.circle);
+      bucket.supply60Qty += Number(b.supply60Qty || 0);
+      bucket.supply60Amount += Number(b.supply60Amount || 0);
+      bucket.supply60Count += Number(b.supply60Count || 0);
+      bucket.supply30Qty += Number(b.supply30Qty || 0);
+      bucket.supply30Amount += Number(b.supply30Amount || 0);
+      bucket.supply30Count += Number(b.supply30Count || 0);
+    });
+
+    const supplyBalanceMhrovQty = Math.max(0, mhrovDoneQty - supply60Qty);
+    const supplyBalanceDiQty = Math.max(0, diTotalQty - supply60Qty);
+    const supplyBalance30Qty = Math.max(0, supply60Qty - supply30Qty);
+    const supplyCircles = Object.values(circleSupplyMap)
+      .map((c: any) => ({
+        ...c,
+        balanceSupplyMhrovQty: Math.max(0, c.mhrovDoneQty - c.supply60Qty),
+        balanceSupplyDiQty: Math.max(0, c.diQty - c.supply60Qty)
+      }))
+      .sort((a: any, b: any) => b.mhrovDoneQty - a.mhrovDoneQty);
+
+    // Build JMC Balance Circle-Wise Reconciliation Ledger
+    const circleJmcMap: Record<string, any> = {};
+    const getCircleJmc = (cName: any) => {
+      const key = normalizeCircle(cName);
+      if (!circleJmcMap[key]) {
+        circleJmcMap[key] = {
+          circle: key,
+          loaQty: 0,
+          issuedQty: 0,
+          jmcQty: 0,
+          jmcCount: 0,
+          balanceJmcIssuedQty: 0,
+          balanceJmcLoaQty: 0
+        };
+      }
+      return circleJmcMap[key];
+    };
+
+    Object.values(circleDiMap).forEach((d: any) => {
+      const bucket = getCircleJmc(d.circle);
+      bucket.loaQty += Number(d.loaQty || 0);
+    });
+    circleIssued.forEach((ci: any) => {
+      const bucket = getCircleJmc(ci._id?.circle);
+      bucket.issuedQty += Number(ci.issuedQty || 0);
+    });
+
+    let jmcBreakdownQty = 0;
+    let jmcBreakdownCount = 0;
+    jmcCircleAgg.forEach((jc: any) => {
+      const qty = Number(jc.jmcQty || 0);
+      const cnt = Number(jc.count || 0);
+      jmcBreakdownQty += qty;
+      jmcBreakdownCount += cnt;
+      const bucket = getCircleJmc(jc._id);
+      bucket.jmcQty += qty;
+      bucket.jmcCount += cnt;
+    });
+
+    const jmcBalanceIssuedQty = Math.max(0, totalIssuedQty - jmcBreakdownQty);
+    const jmcBalanceLoaQty = Math.max(0, loaTotalQty - jmcBreakdownQty);
+    const jmcCircles = Object.values(circleJmcMap)
+      .map((c: any) => ({
+        ...c,
+        balanceJmcIssuedQty: Math.max(0, c.issuedQty - c.jmcQty),
+        balanceJmcLoaQty: Math.max(0, c.loaQty - c.jmcQty)
+      }))
+      .sort((a: any, b: any) => b.issuedQty - a.issuedQty);
 
     const totalWoValue = woAgg[0]?.totalValue || 0;
     const woCount = woAgg[0]?.count || 0;
@@ -1521,6 +1660,17 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         mhrovBalanceDiQty,
         mhrovBalanceInwardQty,
         mhrovCircles,
+        supply60Qty,
+        supply30Qty,
+        supplyBalanceMhrovQty,
+        supplyBalanceDiQty,
+        supplyBalance30Qty,
+        supplyCircles,
+        jmcBreakdownQty,
+        jmcBreakdownCount,
+        jmcBalanceIssuedQty,
+        jmcBalanceLoaQty,
+        jmcCircles,
         piValue: totalPIValue,
         piCount: piTotal,
         piQty: totalPIQty,

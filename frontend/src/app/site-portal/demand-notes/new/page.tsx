@@ -99,6 +99,7 @@ function DemandNoteForm() {
         if (actQ && !(item.activity || '').toLowerCase().includes(actQ)) return false;
         if (tempQ && !(item.tempCode || '').toLowerCase().includes(tempQ)) return false;
         if (loaQ && !(item.loaSrNo || '').toLowerCase().includes(loaQ)) return false;
+        if (formData.drawingNumber && item.drawingNumber && item.drawingNumber !== formData.drawingNumber) return false;
         return true;
       });
 
@@ -108,7 +109,7 @@ function DemandNoteForm() {
       acc[act].push(entry);
       return acc;
     }, {} as Record<string, { item: any; idx: number }[]>);
-  }, [items, searchFilters]);
+  }, [items, searchFilters, formData.drawingNumber]);
 
   useEffect(() => {
     // Prefill package and circle from user profile if not overridden by URL params
@@ -336,6 +337,7 @@ function DemandNoteForm() {
               itemName: i.itemName || i.description || '',
               itemDescription: i.itemDescription || '',
               activity: i.activity || '',
+              drawingNumber: i.drawingNumber || '',
               tempCode: i.tempCode || '',
               loaSrNo: i.loaSrNo || '',
               unit: i.unit || '',
@@ -645,8 +647,10 @@ function DemandNoteForm() {
       return;
     }
 
-    // Filter out items that have no demand quantity
-    const itemsWithDemand = items.filter(i => Number(i.demandQty) > 0);
+    // Filter out items that have no demand quantity (and exclude items tagged for another drawing)
+    const itemsWithDemand = items.filter(
+      i => Number(i.demandQty) > 0 && (!formData.drawingNumber || !i.drawingNumber || i.drawingNumber === formData.drawingNumber)
+    );
 
     const itemsToSave = itemsWithDemand.map(i => {
       const { isLoadingContext, ...rest } = i;

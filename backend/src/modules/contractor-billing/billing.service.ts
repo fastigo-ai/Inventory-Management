@@ -535,11 +535,17 @@ export const updateInvoiceStatusService = async (id: string, status: string, rem
       for (const item of invoice.lineItems) {
         if (!item.itemId) continue;
         
-        const woItem = workOrder.items.find((i: any) => i.itemId?.toString() === item.itemId.toString());
+        const matchingWoItems = workOrder.items.filter((i: any) => i.itemId?.toString() === item.itemId.toString());
+        const exactDrawingWoItem = invoice.drawingNumber
+          ? matchingWoItems.find((i: any) => i.drawingNumber === invoice.drawingNumber)
+          : undefined;
+        const woItem = exactDrawingWoItem || matchingWoItems[0];
         if (!woItem) throw new ApiError(400, `Item ${item.itemId} not found in Work Order`);
         
-        // Fix: Use correct properties from IContractorWorkOrderItem schema
-        const contractValue = Number(woItem.amount || (Number(woItem.woQty) * Number(woItem.contractorErectionRate)) || 0);
+        // If multiple drawings share this itemId and no drawing-specific match was found, sum across all matching WO lines
+        const contractValue = exactDrawingWoItem
+          ? Number(woItem.amount || (Number(woItem.woQty) * Number(woItem.contractorErectionRate)) || 0)
+          : matchingWoItems.reduce((sum: number, i: any) => sum + Number(i.amount || (Number(i.woQty) * Number(i.contractorErectionRate)) || 0), 0);
 
         let ledgerItem = ledger.items.find(i => i.itemId?.toString() === item.itemId.toString());
         if (!ledgerItem) {

@@ -31,6 +31,16 @@ export default function NewContractorWorkOrderPage() {
   });
 
   const [currentActivityInput, setCurrentActivityInput] = useState('');
+  const [selectedDrawingForActivity, setSelectedDrawingForActivity] = useState('');
+
+  React.useEffect(() => {
+    const validDrawings = formData.drawings.map(d => d.drawingNumber.trim()).filter(Boolean);
+    if (validDrawings.length === 0) {
+      if (selectedDrawingForActivity) setSelectedDrawingForActivity('');
+    } else if (!validDrawings.includes(selectedDrawingForActivity)) {
+      setSelectedDrawingForActivity(validDrawings[0]);
+    }
+  }, [formData.drawings, selectedDrawingForActivity]);
 
   const addDrawing = () => {
     setFormData(prev => ({ ...prev, drawings: [...prev.drawings, { drawingNumber: '', division: '', subDivision: '', location: '', drawingUrl: '' }] }));
@@ -145,8 +155,12 @@ export default function NewContractorWorkOrderPage() {
       return;
     }
     
-    if (formData.activities.includes(currentActivityInput)) {
-      toast.error('Activity already added');
+    const targetDrawing = selectedDrawingForActivity || formData.drawings[0]?.drawingNumber?.trim() || '';
+    const alreadyAddedForDrawing = items.some(
+      it => it.activity === currentActivityInput && (it.drawingNumber || '') === targetDrawing
+    );
+    if (alreadyAddedForDrawing) {
+      toast.error(targetDrawing ? `Activity already added for Drawing ${targetDrawing}` : 'Activity already added');
       return;
     }
 
@@ -171,6 +185,7 @@ export default function NewContractorWorkOrderPage() {
             itemId: item._id,
             tempCode: item.dynamicData?.tempCode || '',
             activity: item.dynamicData?.activity || '',
+            drawingNumber: targetDrawing,
             loaSrNo: item.dynamicData?.sku || item.dynamicData?.loaSrNo || '',
             description: item.dynamicData?.description || item.dynamicData?.name || '',
             unit: item.dynamicData?.unit || '',
@@ -204,7 +219,10 @@ export default function NewContractorWorkOrderPage() {
               return aVal.localeCompare(bVal, undefined, { numeric: true, sensitivity: 'base' });
             });
           });
-          setFormData(prev => ({ ...prev, activities: [...prev.activities, currentActivityInput] }));
+          setFormData(prev => ({
+            ...prev,
+            activities: prev.activities.includes(currentActivityInput) ? prev.activities : [...prev.activities, currentActivityInput]
+          }));
           setCurrentActivityInput('');
         }
       })
@@ -223,29 +241,53 @@ export default function NewContractorWorkOrderPage() {
     setConfirmDialog({ isOpen: false, type: 'package', value: '' });
   };
 
-  const handleRemoveActivity = (activityToRemove: string) => {
-    setFormData(prev => ({
-      ...prev,
-      activities: prev.activities.filter(a => a !== activityToRemove)
-    }));
-    setItems(prev => prev.filter(item => item.activity !== activityToRemove));
+  const handleRemoveActivity = (activityToRemove: string, drawingNumber?: string) => {
+    setItems(prev => {
+      const remaining = prev.filter(item => {
+        if (item.activity !== activityToRemove) return true;
+        if (drawingNumber !== undefined) {
+          return (item.drawingNumber || '') !== (drawingNumber || '');
+        }
+        return false;
+      });
+      const stillHasActivity = remaining.some(item => item.activity === activityToRemove);
+      if (!stillHasActivity) {
+        setFormData(fd => ({
+          ...fd,
+          activities: fd.activities.filter(a => a !== activityToRemove)
+        }));
+      }
+      return remaining;
+    });
     setActivityRatios(prev => {
       const newRatios = { ...prev };
-      delete newRatios[activityToRemove];
+      if (drawingNumber !== undefined) {
+        delete newRatios[`${drawingNumber || ''}___${activityToRemove}`];
+      } else {
+        Object.keys(newRatios).forEach(k => {
+          if (k === activityToRemove || k.endsWith(`___${activityToRemove}`)) {
+            delete newRatios[k];
+          }
+        });
+      }
       return newRatios;
     });
   };
 
-  const handleRatioChange = (activity: string, ratioStr: string) => {
-    setActivityRatios(prev => ({ ...prev, [activity]: ratioStr }));
+  const handleRatioChange = (activity: string, ratioStr: string, drawingNumber?: string) => {
+    const ratioKey = drawingNumber !== undefined ? `${drawingNumber || ''}___${activity}` : activity;
+    setActivityRatios(prev => ({ ...prev, [ratioKey]: ratioStr }));
     const ratio = parseFloat(ratioStr);
 
+    const matchesGroup = (i: any) =>
+      i.activity === activity && (drawingNumber === undefined || (i.drawingNumber || '') === (drawingNumber || ''));
+
     setItems(prev => {
-      const firstItem = prev.find(i => i.activity === activity);
+      const firstItem = prev.find(matchesGroup);
       const baseLoaQty = firstItem?.totalPackageLoaQty || 1;
 
       return prev.map(item => {
-        if (item.activity === activity) {
+        if (matchesGroup(item)) {
           if (!ratio || isNaN(ratio) || ratio === 0) {
             const newItem = { ...item, alreadyIssuedQty: 0, woQty: 0, amount: 0, gstAmount: 0, totalAmount: 0 };
             return newItem;
@@ -302,6 +344,7 @@ export default function NewContractorWorkOrderPage() {
       itemId: item._id,
       tempCode: item.dynamicData?.tempCode || '',
       activity: 'Manually Added (Misc)',
+      drawingNumber: selectedDrawingForActivity || formData.drawings[0]?.drawingNumber || '',
       loaSrNo: item.dynamicData?.sku || item.dynamicData?.loaSrNo || '',
       description: item.dynamicData?.description || item.dynamicData?.name || '',
       unit: item.dynamicData?.unit || '',
@@ -334,27 +377,29 @@ export default function NewContractorWorkOrderPage() {
     setShowManualResults(false);
   };
 
-  const updateItem = (index: number, field: string, value: any) => {
-    const newItems = [...items];
-    const item = { ...newItems[index], [field]: value };
+  const updateItem = React.useCallback((index: number, field: string, value: any) => {
+    setItems(prev => {
+      const newItems = [...prev];
+      const item = { ...newItems[index], [field]: value };
 
-    if (field === 'alreadyIssuedQty') {
-      item.woQty = value;
-    }
+      if (field === 'alreadyIssuedQty') {
+        item.woQty = value;
+      }
 
-    if (field === 'woQty' || field === 'contractorErectionRate' || field === 'alreadyIssuedQty') {
-      item.amount = (Number(item.woQty) || 0) * (Number(item.contractorErectionRate) || 0);
-    }
-    
-    if (field === 'woQty' || field === 'contractorErectionRate' || field === 'gstType' || field === 'alreadyIssuedQty') {
-      const amt = item.amount;
-      item.gstAmount = amt * 0.18;
-      item.totalAmount = amt + item.gstAmount;
-    }
+      if (field === 'woQty' || field === 'contractorErectionRate' || field === 'alreadyIssuedQty') {
+        item.amount = (Number(item.woQty) || 0) * (Number(item.contractorErectionRate) || 0);
+      }
+      
+      if (field === 'woQty' || field === 'contractorErectionRate' || field === 'gstType' || field === 'alreadyIssuedQty') {
+        const amt = item.amount;
+        item.gstAmount = amt * 0.18;
+        item.totalAmount = amt + item.gstAmount;
+      }
 
-    newItems[index] = item;
-    setItems(newItems);
-  };
+      newItems[index] = item;
+      return newItems;
+    });
+  }, []);
 
 
   const downloadTemplate = () => {
@@ -540,9 +585,19 @@ export default function NewContractorWorkOrderPage() {
   const tableData = React.useMemo(() => {
     const data: any[] = [];
     items.forEach((item, index) => {
-      const showActivityHeader = index === 0 || items[index - 1].activity !== item.activity;
+      const currentKey = `${item.drawingNumber || ''}___${item.activity}`;
+      const prevKey = index > 0 ? `${items[index - 1].drawingNumber || ''}___${items[index - 1].activity}` : '';
+      const showActivityHeader = index === 0 || prevKey !== currentKey;
       if (showActivityHeader) {
-        data.push({ isGroupRow: true, activityName: item.activity, id: `group-${item.activity}` });
+        const label = item.drawingNumber ? `Drawing: ${item.drawingNumber} | ${item.activity}` : item.activity;
+        data.push({
+          isGroupRow: true,
+          activityName: label,
+          rawActivity: item.activity,
+          drawingNumber: item.drawingNumber || '',
+          groupKey: currentKey,
+          id: `group-${currentKey}-${index}`
+        });
       }
       data.push({ ...item, originalIndex: index });
     });
@@ -551,7 +606,31 @@ export default function NewContractorWorkOrderPage() {
 
   const columns = React.useMemo<ColumnDef<any>[]>(() => {
     const cols: ColumnDef<any>[] = [
-      { accessorKey: "drawingNumber", header: "Drawing No", size: 100 },
+      {
+        accessorKey: "drawingNumber",
+        header: "Drawing No",
+        size: 130,
+        cell: ({ row }) => {
+          if (row.original.isGroupRow) return null;
+          const drawingOptions = formData.drawings.map(d => d.drawingNumber.trim()).filter(Boolean);
+          const currentVal = row.original.drawingNumber || '';
+          return (
+            <select
+              value={currentVal}
+              onChange={(e) => updateItem(row.original.originalIndex, 'drawingNumber', e.target.value)}
+              className="w-full px-1.5 py-1 text-xs rounded border border-slate-200 bg-white focus:outline-none focus:border-indigo-500"
+            >
+              <option value="">-- Select --</option>
+              {drawingOptions.map((dn, idx) => (
+                <option key={`${dn}-${idx}`} value={dn}>{dn}</option>
+              ))}
+              {currentVal && !drawingOptions.includes(currentVal) && (
+                <option value={currentVal}>{currentVal}</option>
+              )}
+            </select>
+          );
+        }
+      },
       { accessorKey: "tempCode", header: "Temp Code", size: 100 },
       { accessorKey: "activity", header: "Activity", size: 150 },
       { accessorKey: "loaSrNo", header: "LOA Sr No", size: 100 },
@@ -640,7 +719,7 @@ export default function NewContractorWorkOrderPage() {
     );
     
     return cols;
-  }, [showLoaColumns, formData.circle, items]); // Needs items for closures, or just rely on React state updates
+  }, [showLoaColumns, formData.circle, formData.drawings, updateItem]);
 
   const getIsGroupRow = React.useCallback((row: any) => {
     return !!row.original?.isGroupRow;
@@ -657,8 +736,8 @@ export default function NewContractorWorkOrderPage() {
              <input
                type="number"
                placeholder="Ratio"
-               value={activityRatios[row.original.activityName] || ''}
-               onChange={(e) => handleRatioChange(row.original.activityName, e.target.value)}
+               value={activityRatios[row.original.groupKey] || ''}
+               onChange={(e) => handleRatioChange(row.original.rawActivity, e.target.value, row.original.drawingNumber)}
                className="w-20 text-right px-2 py-1 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
                title="Enter Ratio to divide Total Package LOA Qty"
              />
@@ -666,7 +745,7 @@ export default function NewContractorWorkOrderPage() {
            <div className="flex-1"></div>
            <div className="px-4 py-2 text-right mr-4">
              <button
-               onClick={() => handleRemoveActivity(row.original.activityName)}
+               onClick={() => handleRemoveActivity(row.original.rawActivity, row.original.drawingNumber)}
                className="text-slate-400 hover:text-red-500 transition-colors p-1 rounded-md hover:bg-slate-200"
                title="Remove Activity"
              >
@@ -858,6 +937,21 @@ export default function NewContractorWorkOrderPage() {
             <div>
               <label className="block text-[13px] font-semibold text-slate-800 mb-1">Add Activities <span className="text-red-500">*</span></label>
               <div className="flex gap-2">
+                {formData.drawings.some(d => d.drawingNumber.trim()) && (
+                  <select
+                    value={selectedDrawingForActivity}
+                    onChange={(e) => setSelectedDrawingForActivity(e.target.value)}
+                    className="w-40 px-2.5 py-2 text-sm rounded-md border border-slate-200 focus:outline-none focus:border-indigo-500 bg-white"
+                    title="Target Drawing No for this activity"
+                  >
+                    {formData.drawings
+                      .map(d => d.drawingNumber.trim())
+                      .filter(Boolean)
+                      .map((dn, idx) => (
+                        <option key={`${dn}-${idx}`} value={dn}>Drg: {dn}</option>
+                      ))}
+                  </select>
+                )}
                 <div className="relative flex-1">
                   <select
                     value={currentActivityInput}

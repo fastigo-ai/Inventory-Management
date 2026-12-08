@@ -122,6 +122,7 @@ function DemandNoteForm() {
               itemName: i.itemName || i.description || '',
               itemDescription: i.itemDescription || '',
               activity: i.activity || '',
+              drawingNumber: i.drawingNumber || '',
               tempCode: i.tempCode || '',
               loaSrNo: i.loaSrNo || '',
               unit: i.unit || '',

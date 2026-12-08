@@ -101,6 +101,7 @@ function DemandNoteEditForm() {
         if (actQ && !(item.activity || '').toLowerCase().includes(actQ)) return false;
         if (tempQ && !(item.tempCode || '').toLowerCase().includes(tempQ)) return false;
         if (loaQ && !(item.loaSrNo || '').toLowerCase().includes(loaQ)) return false;
+        if (formData.drawingNumber && item.drawingNumber && item.drawingNumber !== formData.drawingNumber) return false;
         return true;
       });
 
@@ -110,7 +111,7 @@ function DemandNoteEditForm() {
       acc[act].push(entry);
       return acc;
     }, {} as Record<string, { item: any; idx: number }[]>);
-  }, [items, searchFilters]);
+  }, [items, searchFilters, formData.drawingNumber]);
 
   useEffect(() => {
     if (id) {
@@ -336,6 +337,7 @@ function DemandNoteEditForm() {
               itemName: i.itemName || i.description || '',
               itemDescription: i.itemDescription || '',
               activity: i.activity || '',
+              drawingNumber: i.drawingNumber || '',
               tempCode: i.tempCode || '',
               loaSrNo: i.loaSrNo || '',
               unit: i.unit || '',

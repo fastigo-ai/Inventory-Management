@@ -2,6 +2,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IContractorWorkOrderItem {
   itemId: mongoose.Types.ObjectId;
+  drawingNumber?: string;
   tempCode: string;
   activity: string;
   loaSrNo: string;
@@ -47,6 +48,7 @@ export interface IContractorWorkOrder extends Document {
 
 const ContractorWorkOrderItemSchema = new Schema<IContractorWorkOrderItem>({
   itemId: { type: Schema.Types.ObjectId, ref: 'Item', required: true, index: true },
+  drawingNumber: { type: String, default: '' },
   tempCode: { type: String, default: '' },
   activity: { type: String, default: '' },
   loaSrNo: { type: String, default: '' },

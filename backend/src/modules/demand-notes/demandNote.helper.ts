@@ -23,12 +23,17 @@ export const applyDemandQtyToWorkOrder = async (
 
     const actualChange = isReverting ? -qtyChange : qtyChange;
 
-    const woItem = wo.items.find((i: any) => 
+    const baseMatch = (i: any) =>
       String(i.itemId) === String(requestedItem.itemId) &&
       i.tempCode === requestedItem.tempCode &&
       i.activity === requestedItem.activity &&
-      i.loaSrNo === (requestedItem.loaSrNo || requestedItem.loaSerialNo)
-    );
+      i.loaSrNo === (requestedItem.loaSrNo || requestedItem.loaSerialNo);
+
+    // Prefer exact drawingNumber match; fallback to untagged legacy WO items (no drawingNumber on item)
+    const woItem =
+      wo.items.find((i: any) => baseMatch(i) && i.drawingNumber && i.drawingNumber === drawingNumber) ||
+      wo.items.find((i: any) => baseMatch(i) && !i.drawingNumber) ||
+      wo.items.find((i: any) => baseMatch(i));
 
     if (!woItem) {
       throw new ApiError(400, `Item ${requestedItem.tempCode} not found in Work Order`);

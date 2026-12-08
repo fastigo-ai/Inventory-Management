@@ -26,6 +26,7 @@ export default function NewContractorBill() {
   // Form State
   const [contractorId, setContractorId] = useState('');
   const [selectedJmcIds, setSelectedJmcIds] = useState<string[]>([]);
+  const [selectedDrawingNos, setSelectedDrawingNos] = useState<string[]>([]);
   const selectedJmcId = selectedJmcIds[0] || '';
   const [selectedWorkOrderId, setSelectedWorkOrderId] = useState('');
   const [availableWorkOrders, setAvailableWorkOrders] = useState<any[]>([]);
@@ -166,6 +167,10 @@ export default function NewContractorBill() {
       const selectedWo = availableWorkOrders.find(wo => wo._id === selectedWorkOrderId);
       if (selectedWo && (selectedWo.status === 'Approved' || selectedWo.status === 'Site Approved' || selectedWo.status === 'Completed')) {
         (selectedWo.items || []).forEach((item: any) => {
+          const itemDrg = String(item.drawingNumber || '').trim();
+          if (selectedDrawingNos.length > 0 && itemDrg && !selectedDrawingNos.includes(itemDrg)) {
+            return;
+          }
           const tc = String(item.tempCode || '').trim();
           const loaNo = String(item.loaSrNo || item.loaSerialNo || '').trim();
           const key = `${tc}_${loaNo}`;
@@ -177,7 +182,7 @@ export default function NewContractorBill() {
       }
     }
     setWoItemMap(map);
-  }, [selectedWorkOrderId, availableWorkOrders]);
+  }, [selectedWorkOrderId, availableWorkOrders, selectedDrawingNos]);
 
   const [jmcItemMap, setJmcItemMap] = useState<Record<string, number>>({});
 
@@ -405,9 +410,44 @@ export default function NewContractorBill() {
         setLineItems(newItems);
       }
     } else if (billingCategory === 'Contractor Bill' && selectedJmcIds.length === 0) {
+      if (selectedWorkOrderId) {
+        const selectedWo = availableWorkOrders.find(wo => wo._id === selectedWorkOrderId);
+        if (selectedWo && selectedWo.items && selectedWo.items.length > 0) {
+          const filteredWoItems = selectedWo.items.filter((item: any) => {
+            const itemDrg = String(item.drawingNumber || '').trim();
+            return selectedDrawingNos.length === 0 || !itemDrg || selectedDrawingNos.includes(itemDrg);
+          });
+          const newItems = filteredWoItems.map((item: any) => {
+            const tc = String(item.tempCode || '').trim();
+            const loaNo = String(item.loaSrNo || item.loaSerialNo || '').trim();
+            const act = String(item.activity || '').trim();
+            const simpleKey = `${tc}_${loaNo}`;
+            const rate = Number(item.contractorErectionRate) || woItemMap[simpleKey]?.rate || 0;
+            const woQty = Number(item.woQty) || 0;
+            const availJmc = getAvailableJmcQty(item);
+            return {
+              itemId: (typeof item.itemId === 'object' ? item.itemId?._id : item.itemId) || '',
+              activity: act,
+              description: item.description || item.itemName || '',
+              rate,
+              jmcDoneQty: availJmc,
+              erectedQty: 0,
+              gstRate: 18,
+              tempCode: tc,
+              loaSerialNo: loaNo,
+              loaQty: item.circleLoaQty || item.totalPackageLoaQty || 0,
+              woQty,
+              woAmount: woQty * rate,
+              _sourceJmcNo: ''
+            };
+          });
+          setLineItems(newItems);
+          return;
+        }
+      }
       setLineItems([]);
     }
-  }, [selectedJmcIds, availableJmcs, billingCategory, jmcItemMap, prevBilledJmcMap, woItemMap]);
+  }, [selectedJmcIds, availableJmcs, billingCategory, jmcItemMap, prevBilledJmcMap, woItemMap, selectedWorkOrderId, availableWorkOrders, selectedDrawingNos]);
 
   const handleAddItem = () => {
     setLineItems([
@@ -762,6 +802,44 @@ export default function NewContractorBill() {
             </div>
 
             <div className="space-y-2">
+              <Label>Drawing No (Multi-Select)</Label>
+              <Select
+                isMulti
+                placeholder="Select Drawing No(s)..."
+                options={Array.from(new Set([
+                  ...availableJmcs.map(j => String(j.drawingNo || '').trim()).filter(Boolean),
+                  ...(availableWorkOrders.find(wo => wo._id === selectedWorkOrderId)?.drawings || [])
+                    .map((d: any) => String(d.drawingNumber || '').trim())
+                    .filter(Boolean)
+                ])).sort().map(dn => ({ value: dn, label: dn }))}
+                value={selectedDrawingNos.map(dn => ({ value: dn, label: dn }))}
+                onChange={(selected) => {
+                  const vals = selected ? selected.map((s: any) => s.value) : [];
+                  setSelectedDrawingNos(vals);
+                  setDrawingNumber(vals.join(', '));
+                  if (vals.length > 0) {
+                    const matchingJmcIds = availableJmcs
+                      .filter(j => vals.includes(String(j.drawingNo || '').trim()))
+                      .map(j => String(j._id));
+                    setSelectedJmcIds(matchingJmcIds);
+                  } else {
+                    setSelectedJmcIds([]);
+                  }
+                }}
+                isDisabled={!contractorId}
+                className="text-sm"
+                maxMenuHeight={220}
+                menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                menuPosition="fixed"
+                styles={{
+                  menu: base => ({ ...base, zIndex: 9999 }),
+                  menuPortal: base => ({ ...base, zIndex: 9999 }),
+                  menuList: base => ({ ...base, maxHeight: 220, overflowY: 'auto' })
+                }}
+              />
+            </div>
+
+            <div className="space-y-2">
               <Label>JMC Reference</Label>
               <Select
                 isMulti
@@ -773,7 +851,14 @@ export default function NewContractorBill() {
                 onChange={(selected) => setSelectedJmcIds(selected ? selected.map((s: any) => s.value) : [])}
                 isDisabled={!contractorId}
                 className="text-sm"
-                styles={{ menu: base => ({ ...base, zIndex: 9999 }) }}
+                maxMenuHeight={220}
+                menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                menuPosition="fixed"
+                styles={{
+                  menu: base => ({ ...base, zIndex: 9999 }),
+                  menuPortal: base => ({ ...base, zIndex: 9999 }),
+                  menuList: base => ({ ...base, maxHeight: 220, overflowY: 'auto' })
+                }}
               />
             </div>
 

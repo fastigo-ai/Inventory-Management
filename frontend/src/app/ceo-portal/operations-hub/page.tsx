@@ -431,10 +431,13 @@ export default function OperationsHub() {
     supplyBaseAmount: 0, supplyGstAmount: 0,
     erectionBaseAmount: 0, erectionGstAmount: 0,
     billingCircles: [] as any[],
+    loaTotalQty: 0, bomTotalQty: 0,
     diTotalQty: 0, diTotalCount: 0, diActiveQty: 0, diActiveCount: 0, diDraftQty: 0, diDraftCount: 0,
-    diInwardQty: 0, diInwardCount: 0, diBalanceQty: 0, diPendingMhrovQty: 0, diCircles: [] as any[],
+    diInwardQty: 0, diInwardCount: 0, diBalanceLoaQty: 0, diBalanceBomQty: 0, diPendingMhrovQty: 0, diCircles: [] as any[],
     mhrovInwardQty: 0, mhrovInwardCount: 0, mhrovDoneQty: 0, mhrovDoneCount: 0,
-    mhrovPendingQty: 0, mhrovPendingCount: 0, mhrovBalanceQty: 0, mhrovCircles: [] as any[],
+    mhrovPendingQty: 0, mhrovPendingCount: 0, mhrovBalanceDiQty: 0, mhrovBalanceInwardQty: 0, mhrovCircles: [] as any[],
+    supply60Qty: 0, supply30Qty: 0, supplyBalanceMhrovQty: 0, supplyBalanceDiQty: 0, supplyBalance30Qty: 0, supplyCircles: [] as any[],
+    jmcBreakdownQty: 0, jmcBreakdownCount: 0, jmcBalanceIssuedQty: 0, jmcBalanceLoaQty: 0, jmcCircles: [] as any[],
     poPending: 0, poCleared: 0,
     workflow: {} as any
   });
@@ -480,6 +483,8 @@ export default function OperationsHub() {
     erectionBaseAmount: res?.kpis?.erectionBaseAmount || 0,
     erectionGstAmount: res?.kpis?.erectionGstAmount || 0,
     billingCircles: res?.kpis?.billingCircles || [],
+    loaTotalQty: res?.kpis?.loaTotalQty || 0,
+    bomTotalQty: res?.kpis?.bomTotalQty || 0,
     diTotalQty: res?.kpis?.diTotalQty || 0,
     diTotalCount: res?.kpis?.diTotalCount || 0,
     diActiveQty: res?.kpis?.diActiveQty || 0,
@@ -488,7 +493,8 @@ export default function OperationsHub() {
     diDraftCount: res?.kpis?.diDraftCount || 0,
     diInwardQty: res?.kpis?.diInwardQty || 0,
     diInwardCount: res?.kpis?.diInwardCount || 0,
-    diBalanceQty: res?.kpis?.diBalanceQty || 0,
+    diBalanceLoaQty: res?.kpis?.diBalanceLoaQty || 0,
+    diBalanceBomQty: res?.kpis?.diBalanceBomQty || 0,
     diPendingMhrovQty: res?.kpis?.diPendingMhrovQty || 0,
     diCircles: res?.kpis?.diCircles || [],
     mhrovInwardQty: res?.kpis?.mhrovInwardQty || 0,
@@ -497,8 +503,20 @@ export default function OperationsHub() {
     mhrovDoneCount: res?.kpis?.mhrovDoneCount || 0,
     mhrovPendingQty: res?.kpis?.mhrovPendingQty || 0,
     mhrovPendingCount: res?.kpis?.mhrovPendingCount || 0,
-    mhrovBalanceQty: res?.kpis?.mhrovBalanceQty || 0,
+    mhrovBalanceDiQty: res?.kpis?.mhrovBalanceDiQty || 0,
+    mhrovBalanceInwardQty: res?.kpis?.mhrovBalanceInwardQty || 0,
     mhrovCircles: res?.kpis?.mhrovCircles || [],
+    supply60Qty: res?.kpis?.supply60Qty || 0,
+    supply30Qty: res?.kpis?.supply30Qty || 0,
+    supplyBalanceMhrovQty: res?.kpis?.supplyBalanceMhrovQty || 0,
+    supplyBalanceDiQty: res?.kpis?.supplyBalanceDiQty || 0,
+    supplyBalance30Qty: res?.kpis?.supplyBalance30Qty || 0,
+    supplyCircles: res?.kpis?.supplyCircles || [],
+    jmcBreakdownQty: res?.kpis?.jmcBreakdownQty || 0,
+    jmcBreakdownCount: res?.kpis?.jmcBreakdownCount || 0,
+    jmcBalanceIssuedQty: res?.kpis?.jmcBalanceIssuedQty || 0,
+    jmcBalanceLoaQty: res?.kpis?.jmcBalanceLoaQty || 0,
+    jmcCircles: res?.kpis?.jmcCircles || [],
     poPending: res?.kpis?.poPending || 0,
     poCleared: res?.kpis?.poCleared || 0,
     workflow: res?.workflow || {}
@@ -1959,20 +1977,57 @@ export default function OperationsHub() {
             <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
               <FileText className="w-3.5 h-3.5 text-blue-600" /> DI Math & Audit Breakdown
             </div>
-            <div className="text-xs text-slate-500 flex items-center gap-2">
-              <span className="font-medium text-slate-400">Balance DI Qty:</span>
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-400">Balance DI:</span>
               <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
-                {inr(apiKpis.diBalanceQty)} ({apiKpis.diTotalCount} DIs)
+                vs LOA: {inr(apiKpis.diBalanceLoaQty)}
+              </span>
+              <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
+                vs BOM: {inr(apiKpis.diBalanceBomQty)}
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
             <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
               <div>
                 <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>Total DI Qty</span>
-                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
+                  <span>LOA Qty</span>
+                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Target</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>BOM Qty</span>
+                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Design</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.bomTotalQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Surveyed BOM Qty</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
+                  <span>− Total DI Qty</span>
+                  <span className="text-[9px] bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
                 </div>
                 {kpiLoading ? (
                   <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
@@ -1985,52 +2040,35 @@ export default function OperationsHub() {
               </div>
             </div>
 
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
-                  <span>− Store Inward Qty</span>
-                  <span className="text-[9px] bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diInwardCount} Inwards</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diInwardQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Received in Store</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-amber-700 mb-1 flex items-center justify-between">
-                  <span>DI Pending MHROV</span>
-                  <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded font-semibold">Line Item</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diPendingMhrovQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Awaiting MHROV on DIs</div>
-                  </>
-                )}
-              </div>
-            </div>
-
             <div className="bg-blue-50 p-3 rounded-lg border border-blue-200 shadow-2xs flex flex-col justify-between">
               <div>
                 <div className="text-[10px] uppercase font-bold text-blue-700 mb-1 flex items-center justify-between">
-                  <span>= Balance DI Qty</span>
-                  <span className="text-[9px] bg-blue-200/80 text-blue-900 px-1.5 py-0.2 rounded font-bold">Pending Inward</span>
+                  <span>= Balance DI (LOA)</span>
+                  <span className="text-[9px] bg-blue-200/80 text-blue-900 px-1.5 py-0.2 rounded font-bold">LOA − DI</span>
                 </div>
                 {kpiLoading ? (
                   <div className="h-6 w-24 bg-blue-200/60 animate-pulse rounded"></div>
                 ) : (
                   <>
-                    <div className="text-base font-extrabold text-blue-800">{inr(apiKpis.diBalanceQty)}</div>
-                    <div className="text-[10px] text-blue-600 font-semibold mt-0.5">DI Qty − Store Inward</div>
+                    <div className="text-base font-extrabold text-blue-800">{inr(apiKpis.diBalanceLoaQty)}</div>
+                    <div className="text-[10px] text-blue-600 font-semibold mt-0.5">LOA Qty − DI Qty</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-indigo-50 p-3 rounded-lg border border-indigo-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-indigo-700 mb-1 flex items-center justify-between">
+                  <span>= Balance DI (BOM)</span>
+                  <span className="text-[9px] bg-indigo-200/80 text-indigo-900 px-1.5 py-0.2 rounded font-bold">BOM − DI</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-24 bg-indigo-200/60 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-indigo-800">{inr(apiKpis.diBalanceBomQty)}</div>
+                    <div className="text-[10px] text-indigo-600 font-semibold mt-0.5">BOM Qty − DI Qty</div>
                   </>
                 )}
               </div>
@@ -2045,7 +2083,7 @@ export default function OperationsHub() {
                   Circle-Wise DI Reconciliation Ledger
                 </span>
                 <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against Dispatch Instructions (Active/Draft) and Store Inward Entries
+                  Verified against LOA Qty, BOM Qty, and Dispatch Instructions (by line-item circle)
                 </span>
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -2060,22 +2098,28 @@ export default function OperationsHub() {
                         </div>
                         <div className="space-y-1 text-[11px]">
                           <div className="flex justify-between items-center text-slate-500">
+                            <span>LOA Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>BOM Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.bomQty || 0)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
                             <span>Total DI Qty:</span>
                             <span className="font-semibold text-slate-700">{inr(c.diQty || 0)} <span className="text-[9px] text-slate-400">({c.diCount || 0})</span></span>
                           </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Store Inward Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.inwardQty || 0)} <span className="text-[9px] text-slate-400">({c.inwardCount || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Pending MHROV:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.pendingMhrovQty || 0)}</span>
-                          </div>
                         </div>
                       </div>
-                      <div className="mt-2 pt-1.5 border-t border-blue-50 flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold text-blue-700">Balance DI Qty:</span>
-                        <span className="text-xs font-extrabold text-blue-900">{inr(c.balanceDiQty || 0)}</span>
+                      <div className="mt-2 pt-1.5 border-t border-blue-50 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-blue-700">Bal DI (LOA − DI):</span>
+                          <span className="text-xs font-extrabold text-blue-900">{inr(c.balanceDiLoaQty || 0)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-indigo-700">Bal DI (BOM − DI):</span>
+                          <span className="text-xs font-extrabold text-indigo-900">{inr(c.balanceDiBomQty || 0)}</span>
+                        </div>
                       </div>
                     </div>
                   );
@@ -2091,15 +2135,35 @@ export default function OperationsHub() {
             <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
               <FileText className="w-3.5 h-3.5 text-teal-600" /> MHROV Math & Audit Breakdown
             </div>
-            <div className="text-xs text-slate-500 flex items-center gap-2">
-              <span className="font-medium text-slate-400">Balance MHROV Qty:</span>
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-400">Balance MHROV:</span>
               <span className="font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-100">
-                {inr(apiKpis.mhrovBalanceQty)} ({apiKpis.mhrovDoneCount + apiKpis.mhrovPendingCount} MHROVs)
+                DI − MHROV: {inr(apiKpis.mhrovBalanceDiQty)}
+              </span>
+              <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                Inward − MHROV: {inr(apiKpis.mhrovBalanceInwardQty)}
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>Total DI Qty</span>
+                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diTotalQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">All Dispatched Material</div>
+                  </>
+                )}
+              </div>
+            </div>
+
             <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
               <div>
                 <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
@@ -2111,7 +2175,7 @@ export default function OperationsHub() {
                 ) : (
                   <>
                     <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovInwardQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Total Eligible Inward</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Received at Store</div>
                   </>
                 )}
               </div>
@@ -2128,24 +2192,7 @@ export default function OperationsHub() {
                 ) : (
                   <>
                     <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovDoneQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Completed & Certified</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-amber-700 mb-1 flex items-center justify-between">
-                  <span>Pending / In-Progress</span>
-                  <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovPendingCount} Pending</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovPendingQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Awaiting Signature / Done</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Pending Docs: {apiKpis.mhrovPendingCount} ({inr(apiKpis.mhrovPendingQty)})</div>
                   </>
                 )}
               </div>
@@ -2154,15 +2201,32 @@ export default function OperationsHub() {
             <div className="bg-teal-50 p-3 rounded-lg border border-teal-200 shadow-2xs flex flex-col justify-between">
               <div>
                 <div className="text-[10px] uppercase font-bold text-teal-700 mb-1 flex items-center justify-between">
-                  <span>= Balance MHROV Qty</span>
-                  <span className="text-[9px] bg-teal-200/80 text-teal-900 px-1.5 py-0.2 rounded font-bold">Pending MHROV</span>
+                  <span>= Balance (DI − MHROV)</span>
+                  <span className="text-[9px] bg-teal-200/80 text-teal-900 px-1.5 py-0.2 rounded font-bold">Total DI Pending</span>
                 </div>
                 {kpiLoading ? (
                   <div className="h-6 w-24 bg-teal-200/60 animate-pulse rounded"></div>
                 ) : (
                   <>
-                    <div className="text-base font-extrabold text-teal-800">{inr(apiKpis.mhrovBalanceQty)}</div>
-                    <div className="text-[10px] text-teal-600 font-semibold mt-0.5">Inward Qty − MHROV Done</div>
+                    <div className="text-base font-extrabold text-teal-800">{inr(apiKpis.mhrovBalanceDiQty)}</div>
+                    <div className="text-[10px] text-teal-600 font-semibold mt-0.5">Un-invoiced + Store Pending</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                  <span>= Balance (Inward − MHROV)</span>
+                  <span className="text-[9px] bg-emerald-200/80 text-emerald-900 px-1.5 py-0.2 rounded font-bold">Store Only</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-24 bg-emerald-200/60 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-emerald-800">{inr(apiKpis.mhrovBalanceInwardQty)}</div>
+                    <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">At Store Awaiting MHROV</div>
                   </>
                 )}
               </div>
@@ -2177,20 +2241,24 @@ export default function OperationsHub() {
                   Circle-Wise MHROV Reconciliation Ledger
                 </span>
                 <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against Store Inward Entries and MHROV Register (Done & Pending)
+                  Tracks both Total DI Pending (DI − MHROV) and Store-Only Pending (Inward − MHROV)
                 </span>
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 {apiKpis.mhrovCircles.map((c: any, idx: number) => {
-                  const pct = apiKpis.mhrovInwardQty > 0 ? ((c.mhrovDoneQty / apiKpis.mhrovInwardQty) * 100).toFixed(1) : '0.0';
+                  const pct = c.diQty > 0 ? ((c.mhrovDoneQty / c.diQty) * 100).toFixed(1) : '0.0';
                   return (
                     <div key={idx} className="bg-white border border-teal-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
                       <div>
                         <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
                           <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">{pct}% Done</span>
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">{pct}% vs DI</span>
                         </div>
                         <div className="space-y-1 text-[11px]">
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Total DI Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.diQty || 0)} <span className="text-[9px] text-slate-400">({c.diCount || 0})</span></span>
+                          </div>
                           <div className="flex justify-between items-center text-slate-500">
                             <span>Store Inward Qty:</span>
                             <span className="font-semibold text-slate-700">{inr(c.inwardQty || 0)} <span className="text-[9px] text-slate-400">({c.inwardCount || 0})</span></span>
@@ -2205,9 +2273,335 @@ export default function OperationsHub() {
                           </div>
                         </div>
                       </div>
-                      <div className="mt-2 pt-1.5 border-t border-teal-50 flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold text-teal-700">Balance MHROV:</span>
-                        <span className="text-xs font-extrabold text-teal-900">{inr(c.balanceMhrovQty || 0)}</span>
+                      <div className="mt-2 pt-1.5 border-t border-teal-50 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-teal-700">Bal (DI − MHROV):</span>
+                          <span className="text-xs font-extrabold text-teal-900">{inr(c.balanceMhrovDiQty || 0)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-emerald-700">Bal (Inward − MHROV):</span>
+                          <span className="text-xs font-extrabold text-emerald-900">{inr(c.balanceMhrovInwardQty || 0)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Supply Bill Math & Audit Breakdown */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-cyan-600" /> Supply Bill Math & Audit Breakdown
+            </div>
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-400">Balance Supply Bill:</span>
+              <span className="font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-100">
+                MHROV − 60%: {inr(apiKpis.supplyBalanceMhrovQty)}
+              </span>
+              <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-100">
+                DI − 60%: {inr(apiKpis.supplyBalanceDiQty)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>MHROV Done Qty</span>
+                  <span className="text-[9px] bg-teal-50 text-teal-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovDoneCount} Done</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovDoneQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Eligible for 60% Supply Bill</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-blue-700 mb-1 flex items-center justify-between">
+                  <span>− Supply (60%) Qty</span>
+                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply60Count} Bills</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply60Qty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Billed: ₹{cr(apiKpis.supply60Billed)} Cr</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>Supply (30%) Qty</span>
+                  <span className="text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply30Count} Bills</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply30Qty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Bal 30% (60% − 30%): {inr(apiKpis.supplyBalance30Qty)}</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-cyan-50 p-3 rounded-lg border border-cyan-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
+                  <span>= Bal Supply (MHROV)</span>
+                  <span className="text-[9px] bg-cyan-200/80 text-cyan-900 px-1.5 py-0.2 rounded font-bold">MHROV − 60%</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-24 bg-cyan-200/60 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-cyan-800">{inr(apiKpis.supplyBalanceMhrovQty)}</div>
+                    <div className="text-[10px] text-cyan-600 font-semibold mt-0.5">Certified Pending 60% Bill</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-sky-50 p-3 rounded-lg border border-sky-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-sky-700 mb-1 flex items-center justify-between">
+                  <span>= Bal Supply (vs DI)</span>
+                  <span className="text-[9px] bg-sky-200/80 text-sky-900 px-1.5 py-0.2 rounded font-bold">DI − 60%</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-24 bg-sky-200/60 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-sky-800">{inr(apiKpis.supplyBalanceDiQty)}</div>
+                    <div className="text-[10px] text-sky-600 font-semibold mt-0.5">Total DI Pending 60% Bill</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {apiKpis.supplyCircles && apiKpis.supplyCircles.length > 0 && (
+            <div className="mt-3 bg-cyan-50/40 p-3 rounded-lg border border-cyan-100/60 w-full text-left">
+              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-bold text-cyan-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-600" />
+                  Circle-Wise Supply Bill Reconciliation Ledger
+                </span>
+                <span className="text-[10px] text-slate-500 font-normal">
+                  Verified against DI Qty, MHROV Done Qty, and Client Supply Bills (60% & 30%)
+                </span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {apiKpis.supplyCircles.map((c: any, idx: number) => {
+                  const pct = c.mhrovDoneQty > 0 ? ((c.supply60Qty / c.mhrovDoneQty) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={idx} className="bg-white border border-cyan-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800">{pct}% Billed</span>
+                        </div>
+                        <div className="space-y-1 text-[11px]">
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Total DI Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.diQty || 0)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>MHROV Done Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.mhrovDoneQty || 0)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Supply (60%) Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.supply60Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply60Count || 0})</span></span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Supply (30%) Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.supply30Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply30Count || 0})</span></span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-2 pt-1.5 border-t border-cyan-50 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-cyan-700">Bal (MHROV − 60%):</span>
+                          <span className="text-xs font-extrabold text-cyan-900">{inr(c.balanceSupplyMhrovQty || 0)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-sky-700">Bal (DI − 60%):</span>
+                          <span className="text-xs font-extrabold text-sky-900">{inr(c.balanceSupplyDiQty || 0)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* JMC Math & Audit Breakdown */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-amber-600" /> JMC Math & Audit Breakdown
+            </div>
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-400">Balance for JMC:</span>
+              <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
+                Issued − JMC: {inr(apiKpis.jmcBalanceIssuedQty)}
+              </span>
+              <span className="font-bold text-orange-700 bg-orange-50 px-2 py-0.5 rounded border border-orange-100">
+                LOA − JMC: {inr(apiKpis.jmcBalanceLoaQty)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>LOA Qty</span>
+                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Scope</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>Material Issued (MIN)</span>
+                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Issued</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.materialIssued)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Issued to Contractors</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                  <span>− JMC Done Qty</span>
+                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Certified / Claimed JMC</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-amber-700 mb-1 flex items-center justify-between">
+                  <span>= Balance (Issued − JMC)</span>
+                  <span className="text-[9px] bg-amber-200/80 text-amber-900 px-1.5 py-0.2 rounded font-bold">Site Pending</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-24 bg-amber-200/60 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-amber-800">{inr(apiKpis.jmcBalanceIssuedQty)}</div>
+                    <div className="text-[10px] text-amber-600 font-semibold mt-0.5">Issued − JMC Done</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-orange-50 p-3 rounded-lg border border-orange-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-orange-700 mb-1 flex items-center justify-between">
+                  <span>= Balance (LOA − JMC)</span>
+                  <span className="text-[9px] bg-orange-200/80 text-orange-900 px-1.5 py-0.2 rounded font-bold">LOA Pending</span>
+                </div>
+                {kpiLoading ? (
+                  <div className="h-6 w-24 bg-orange-200/60 animate-pulse rounded"></div>
+                ) : (
+                  <>
+                    <div className="text-base font-extrabold text-orange-800">{inr(apiKpis.jmcBalanceLoaQty)}</div>
+                    <div className="text-[10px] text-orange-600 font-semibold mt-0.5">LOA Qty − JMC Done</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {apiKpis.jmcCircles && apiKpis.jmcCircles.length > 0 && (
+            <div className="mt-3 bg-amber-50/40 p-3 rounded-lg border border-amber-100/60 w-full text-left">
+              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-bold text-amber-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
+                  Circle-Wise JMC Reconciliation Ledger
+                </span>
+                <span className="text-[10px] text-slate-500 font-normal">
+                  Verified against LOA Qty, Material Issue Notes (MIN), and JMC Register
+                </span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {apiKpis.jmcCircles.map((c: any, idx: number) => {
+                  const pct = c.issuedQty > 0 ? ((c.jmcQty / c.issuedQty) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={idx} className="bg-white border border-amber-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{pct}% vs MIN</span>
+                        </div>
+                        <div className="space-y-1 text-[11px]">
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>LOA Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Issued Qty (MIN):</span>
+                            <span className="font-semibold text-slate-700">{inr(c.issuedQty || 0)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>JMC Done Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.jmcQty || 0)} <span className="text-[9px] text-slate-400">({c.jmcCount || 0})</span></span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-2 pt-1.5 border-t border-amber-50 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-amber-700">Bal (Issued − JMC):</span>
+                          <span className="text-xs font-extrabold text-amber-900">{inr(c.balanceJmcIssuedQty || 0)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-orange-700">Bal (LOA − JMC):</span>
+                          <span className="text-xs font-extrabold text-orange-900">{inr(c.balanceJmcLoaQty || 0)}</span>
+                        </div>
                       </div>
                     </div>
                   );

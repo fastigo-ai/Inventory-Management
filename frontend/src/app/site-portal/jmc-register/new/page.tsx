@@ -234,7 +234,6 @@ export default function JmcRegisterFormPage() {
       payload.append('contractorId', formData.contractorId);
       payload.append('package', formData.package);
       payload.append('circle', formData.circle);
-      payload.append('subCircle', formData.subCircle);
       payload.append('division', formData.division || '');
       payload.append('subDivision', formData.subDivision || '');
       payload.append('subCircle', formData.subCircle || '');

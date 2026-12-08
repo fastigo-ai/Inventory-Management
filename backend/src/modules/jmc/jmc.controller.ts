@@ -26,8 +26,36 @@ const uploadToCloudinary = (buffer: Buffer, folder: string): Promise<any> => {
 };
 
 
+const SCALAR_FORM_FIELDS = [
+  'package',
+  'circle',
+  'subCircle',
+  'division',
+  'subDivision',
+  'subStation',
+  'feeder',
+  'location',
+  'drawingNo',
+  'remarks',
+  'status',
+  'date',
+  'contractorId',
+  'claimedAmount',
+  'approvedAmount',
+];
+
+function normalizeFormBody(data: Record<string, any>) {
+  for (const key of SCALAR_FORM_FIELDS) {
+    if (Array.isArray(data[key])) {
+      const nonEmpty = data[key].find((v: any) => v !== undefined && v !== null && String(v).trim() !== '');
+      data[key] = nonEmpty !== undefined ? nonEmpty : (data[key][0] ?? '');
+    }
+  }
+}
+
 export const createJmc = asyncHandler(async (req: Request, res: Response) => {
   const data = req.body;
+  normalizeFormBody(data);
   const user = (req as any).user;
 
   const currentYearStr = new Date().getFullYear().toString().slice(-2);
@@ -288,6 +316,7 @@ export const rejectJmc = asyncHandler(async (req: Request, res: Response) => {
 export const updateJmc = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
   const data = req.body;
+  normalizeFormBody(data);
 
   const jmc = await JmcRegister.findById(id);
   if (!jmc) {

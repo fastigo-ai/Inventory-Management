@@ -23,6 +23,7 @@ const IMPORT_STAGES = [
 
 export function PurchaseInvoiceImportModal({ isOpen, onClose, onSuccess }: PurchaseInvoiceImportModalProps) {
   const [file, setFile] = useState<File | null>(null);
+  const [uploadMode, setUploadMode] = useState<'upsert' | 'update_amount_rate'>('upsert');
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [stageLabel, setStageLabel] = useState("");
@@ -69,7 +70,7 @@ export function PurchaseInvoiceImportModal({ isOpen, onClose, onSuccess }: Purch
     startProgressSimulation();
 
     try {
-      const res = await importPurchaseInvoicesFromCsv(file);
+      const res = await importPurchaseInvoicesFromCsv(file, uploadMode);
       stopProgressSimulation();
       setProgress(100);
       setStageLabel("Import complete!");
@@ -107,9 +108,9 @@ export function PurchaseInvoiceImportModal({ isOpen, onClose, onSuccess }: Purch
   };
 
   const downloadSampleCsv = () => {
-    const headers = "Vendor Name,Purchase Order#,Received Date,Billing From,Purchase Invoice#,DI No,DI Date,PACKAGE,CIRCLE,Subcircle,Temp Code,Item Name,Description,LOA Serial No,HSN Code,Inv Qty,Unit,Rate,GST Type,CGST %,SGST %,IGST %\n";
-    const sampleRow1 = "Fastigo Tech,PO-00001,2026-07-20,HQ,PINV-10001,DI-001,2026-07-15,PKG-1,North,North-Sub,FBR-001,Optical Fiber,Fiber Cable,LOA-1234,8544,10,Mtrs,5000,Intra State,9,9,0\n";
-    const sampleRow2 = "Fastigo Tech,PO-00001,2026-07-20,HQ,PINV-10001,DI-001,2026-07-15,PKG-1,North,North-Sub,RTR-900,Router,WiFi Router,LOA-1234,8517,5,Nos,12000,Intra State,9,9,0\n";
+    const headers = "Vendor Name,Purchase Order#,Received Date,Billing From,Purchase Invoice#,DI No,DI Date,PACKAGE,CIRCLE,Subcircle,Temp Code,Item Name,Description,LOA Serial No,HSN Code,Inv Qty,Unit,Rate,GST Type,CGST %,SGST %,IGST %,Status\n";
+    const sampleRow1 = "Fastigo Tech,PO-00001,2026-07-20,HQ,PINV-10001,DI-001,2026-07-15,PKG-1,North,North-Sub,FBR-001,Optical Fiber,Fiber Cable,LOA-1234,8544,10,Mtrs,5000,Intra State,9,9,0,Posted\n";
+    const sampleRow2 = "Fastigo Tech,PO-00001,2026-07-20,HQ,PINV-10001,DI-001,2026-07-15,PKG-1,North,North-Sub,RTR-900,Router,WiFi Router,LOA-1234,8517,5,Nos,12000,Intra State,9,9,0,Posted\n";
     const blob = new Blob([headers + sampleRow1 + sampleRow2], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -182,6 +183,29 @@ export function PurchaseInvoiceImportModal({ isOpen, onClose, onSuccess }: Purch
               <p className="text-xs text-slate-400 text-center">
                 Processing your file — please keep this window open.
               </p>
+            </div>
+          )}
+
+          {/* Upload mode selector */}
+          {!isUploading && !result && (
+            <div className="bg-white border border-slate-200 rounded-lg p-3">
+              <p className="text-xs font-semibold text-slate-800 mb-2">Upload Mode:</p>
+              <div className="flex flex-col gap-2">
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input type="radio" name="piUploadMode" value="upsert" checked={uploadMode === 'upsert'} onChange={() => setUploadMode('upsert')} className="mt-0.5" />
+                  <div>
+                    <p className="text-xs font-medium text-slate-700">Import / Upsert (Default)</p>
+                    <p className="text-[11px] text-slate-500">Creates new invoices or updates existing ones with full line &amp; store receipt sync.</p>
+                  </div>
+                </label>
+                <label className="flex items-start gap-2 cursor-pointer pt-1.5 border-t border-slate-100">
+                  <input type="radio" name="piUploadMode" value="update_amount_rate" checked={uploadMode === 'update_amount_rate'} onChange={() => setUploadMode('update_amount_rate')} className="mt-0.5" />
+                  <div>
+                    <p className="text-xs font-medium text-indigo-700">Update Safe Fields Only (Rate, Amount, Tax, Dates, HSN &amp; Notes)</p>
+                    <p className="text-[11px] text-slate-500">Updates only Rate, Amount, GST, HSN, Description, Dates, Payment Terms &amp; Notes on existing invoices and syncs store receipts in-place without changing quantities or stock.</p>
+                  </div>
+                </label>
+              </div>
             </div>
           )}
 

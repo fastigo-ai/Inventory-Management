@@ -12,6 +12,7 @@ export const ROUTE_PERMISSIONS_MAP: Record<string, string[]> = {
   '/settings': ['Settings', 'System Admin'],
   '/ho-billing': ['HO Billing Portal'],
   '/site-portal/contractor-summary': ['Site Portal', 'Reports'],
+  '/site-portal/contractor-billing': ['Site Portal', 'HO Billing Portal', 'Billing'],
   '/site-portal': ['Site Portal'],
   '/pm-portal': ['Project Manager Portal'],
   '/pd-portal': ['Project Director Portal'],

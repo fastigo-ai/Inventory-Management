@@ -28,7 +28,8 @@ export default function ContractorWorkOrdersPage() {
   const dateFrom = searchParams.get('dateFrom') || '';
   const dateTo = searchParams.get('dateTo') || '';
   const page = parseInt(searchParams.get('page') || '1', 10);
-  const limit = parseInt(searchParams.get('limit') || '50', 10);
+  const limitParam = searchParams.get('limit') || '50';
+  const limit = limitParam === 'all' ? 0 : (parseInt(limitParam, 10) || 50);
 
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
@@ -96,8 +97,8 @@ export default function ContractorWorkOrdersPage() {
         activity: activityFilter, 
         dateFrom, 
         dateTo, 
-        page, 
-        limit 
+        page: limitParam === 'all' ? 1 : page, 
+        limit: limitParam === 'all' ? 'all' : limit 
       });
       if (res.success) {
         setWorkOrders(res.data?.data || []);
@@ -114,7 +115,7 @@ export default function ContractorWorkOrdersPage() {
   useEffect(() => {
     fetchWorkOrders();
     setLocalFilters({ search, package: packageFilter, circle: circleFilter, contractorId: contractorFilter, activity: activityFilter, dateFrom, dateTo });
-  }, [search, packageFilter, circleFilter, contractorFilter, activityFilter, dateFrom, dateTo, page, limit]);
+  }, [search, packageFilter, circleFilter, contractorFilter, activityFilter, dateFrom, dateTo, page, limitParam]);
 
   const applyFilters = () => {
     const params = new URLSearchParams(searchParams.toString());
@@ -133,18 +134,45 @@ export default function ContractorWorkOrdersPage() {
     router.push(`${pathname}?${params.toString()}`);
   };
 
+  const handleLimitChange = (newLimit: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('limit', newLimit);
+    params.set('page', '1');
+    router.push(`${pathname}?${params.toString()}`);
+  };
+
   const handleExport = async () => {
     try {
       setIsExporting(true);
-      
-      if (!workOrders || workOrders.length === 0) {
+
+      // Fetch ALL work orders matching the active/applied filters
+      const exportRes = await getContractorWorkOrders({
+        search: localFilters.search,
+        package: localFilters.package,
+        circle: localFilters.circle,
+        contractorId: localFilters.contractorId,
+        activity: localFilters.activity,
+        dateFrom: localFilters.dateFrom,
+        dateTo: localFilters.dateTo,
+        page: 1,
+        limit: 'all'
+      });
+
+      const exportWorkOrders = exportRes?.data?.data || [];
+
+      if (!exportWorkOrders || exportWorkOrders.length === 0) {
         toast.info("No data to export");
         return;
       }
 
       const flatData: any[] = [];
       
-      workOrders.forEach((wo: any) => {
+      exportWorkOrders.forEach((wo: any) => {
+        const woDrawings = wo.drawings?.map((d: any) => d.drawingNumber).filter(Boolean).join(', ') || '';
+        const woDivisions = wo.drawings?.map((d: any) => d.division).filter(Boolean).join(', ') || wo.division || '';
+        const woSubDivisions = wo.drawings?.map((d: any) => d.subDivision).filter(Boolean).join(', ') || wo.subDivision || '';
+        const woLocations = wo.drawings?.map((d: any) => d.location).filter(Boolean).join(', ') || wo.location || '';
+
         wo.items?.forEach((item: any) => {
           flatData.push({
             workOrderNumber: wo.workOrderNumber,
@@ -152,12 +180,12 @@ export default function ContractorWorkOrdersPage() {
             circle: wo.circle,
             subcircle: wo.subcircle || '',
             contractorCompanyName: wo.contractorId?.dynamicData?.companyName || wo.contractorId?.dynamicData?.contractorName || '',
-            division: wo.division,
-            subDivision: wo.subDivision,
-            location: wo.location,
+            division: woDivisions,
+            subDivision: woSubDivisions,
+            location: woLocations,
             remarks: wo.remarks,
             status: wo.status,
-            "drawing no": item.drawingNumber || '',
+            "drawing no": item.drawingNumber || woDrawings || '',
             itemTempCode: item.tempCode || '',
             itemActivity: item.activity || '',
             loaSrNo: item.loaSrNo || '',
@@ -207,7 +235,7 @@ export default function ContractorWorkOrdersPage() {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      toast.success(`Exported ${workOrders.length} work order(s) successfully`);
+      toast.success(`Exported ${exportWorkOrders.length} work order(s) successfully`);
     } catch (error) {
       toast.error('Failed to export work orders');
     } finally {
@@ -425,22 +453,40 @@ export default function ContractorWorkOrdersPage() {
             </tbody>
           </table>
         
-        <div className="p-4 border-t border-slate-200 flex items-center justify-between bg-white rounded-b-xl">
-          <div className="text-sm text-slate-500">
-            Showing <span className="font-medium text-slate-900">{workOrders.length > 0 ? (page - 1) * limit + 1 : 0}</span> to <span className="font-medium text-slate-900">{Math.min(page * limit, totalItems)}</span> of <span className="font-medium text-slate-900">{totalItems}</span> results
+        <div className="p-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4 bg-white rounded-b-xl">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-slate-600 font-medium">Rows per page:</span>
+              <select
+                value={limitParam}
+                onChange={(e) => handleLimitChange(e.target.value)}
+                className="bg-white border border-slate-200 text-slate-800 text-sm rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="250">250</option>
+                <option value="500">500</option>
+                <option value="all">All Rows</option>
+              </select>
+            </div>
+            <div className="text-sm text-slate-500">
+              Showing <span className="font-medium text-slate-900">{workOrders.length > 0 ? (limitParam === 'all' ? 1 : (page - 1) * limit + 1) : 0}</span> to <span className="font-medium text-slate-900">{limitParam === 'all' ? totalItems : Math.min(page * limit, totalItems)}</span> of <span className="font-medium text-slate-900">{totalItems}</span> results
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <button
               onClick={() => handlePageChange(page - 1)}
-              disabled={page === 1}
+              disabled={limitParam === 'all' || page === 1}
               className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 disabled:opacity-50 disabled:hover:bg-white"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="text-sm text-slate-600 px-2">Page {page} of {totalPages || 1}</span>
+            <span className="text-sm text-slate-600 px-2">Page {limitParam === 'all' ? 1 : page} of {limitParam === 'all' ? 1 : (totalPages || 1)}</span>
             <button
               onClick={() => handlePageChange(page + 1)}
-              disabled={page >= totalPages}
+              disabled={limitParam === 'all' || page >= totalPages}
               className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 disabled:opacity-50 disabled:hover:bg-white"
             >
               <ChevronRight className="w-4 h-4" />

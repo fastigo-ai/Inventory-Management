@@ -467,10 +467,25 @@ export const updateDI = asyncHandler(async (req: Request, res: Response) => {
     }
   }
 
-  // Preserve and recalculate MHROV tracking fields
+  // Preserve _id, invoicedQuantity, and MHROV tracking fields on existing lines
   if (Array.isArray(parsedLineItems)) {
+    const normStr = (v?: any) => String(v || '').replace(/\s+/g, '').toLowerCase();
+    const usedOldIds = new Set<string>();
     parsedLineItems = parsedLineItems.map((newLi: any) => {
-      const oldLi = existingDI.lineItems.find((li: any) => li.itemId?.toString() === newLi.itemId?.toString() || li.itemName === newLi.itemName);
+      const oldLi = existingDI.lineItems.find((li: any) => {
+        if (usedOldIds.has(li._id.toString())) return false;
+        if (newLi._id && li._id.toString() === newLi._id.toString()) return true;
+        const itemMatch = (li.itemId && newLi.itemId && li.itemId.toString() === newLi.itemId.toString()) ||
+          normStr(li.itemName) === normStr(newLi.itemName);
+        if (!itemMatch) return false;
+        const circMatch = !li.circle || !newLi.circle || normStr(li.circle) === normStr(newLi.circle);
+        const pkgMatch = !li.package || !newLi.package || normStr(li.package) === normStr(newLi.package);
+        const loaMatch = !li.loaSerialNo || !newLi.loaSerialNo || normStr(li.loaSerialNo) === normStr(newLi.loaSerialNo);
+        return circMatch && pkgMatch && loaMatch;
+      });
+      if (oldLi) usedOldIds.add(oldLi._id.toString());
+
+      const invoicedQuantity = oldLi?.invoicedQuantity || newLi.invoicedQuantity || 0;
       const mhrovDoneQty = oldLi?.mhrovDoneQty || 0;
       const pendingMhrovQty = Math.max(0, Number(newLi.quantity || 0) - mhrovDoneQty);
       let mhrovStatus = 'PENDING';
@@ -479,6 +494,8 @@ export const updateDI = asyncHandler(async (req: Request, res: Response) => {
       }
       return {
         ...newLi,
+        ...(oldLi?._id ? { _id: oldLi._id } : {}),
+        invoicedQuantity,
         mhrovDoneQty,
         pendingMhrovQty,
         mhrovStatus
@@ -574,7 +591,12 @@ export const importDIs = asyncHandler(async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'No CSV file uploaded' });
     }
 
-    const uploadMode = req.body.mode === 'merge' ? 'merge' : 'replace';
+    const uploadMode =
+      req.body.mode === 'merge'
+        ? 'merge'
+        : req.body.mode === 'update_amount_rate'
+        ? 'update_amount_rate'
+        : 'replace';
 
     const parser = parseAndSanitizeCsv(req.file.buffer);
     const rows: Record<string, string>[] = [];
@@ -664,21 +686,27 @@ export const importDIs = asyncHandler(async (req: Request, res: Response) => {
       };
 
       if (!disMap[diNumber]) {
+        const rawDate = row['Date'] || row['date'];
+        const rawNotes = row['Notes'] ?? row['notes'];
         disMap[diNumber] = {
           diNumber,
           _poNumber: row['PurchaseOrderNumber'] || row['purchaseOrderNumber'] || '',
           vendorName: row['VendorName'] || row['vendorName'] || row['Vendor Name'] || '',
-          date: parseCsvDate(row['Date'] || row['date']),
+          date: parseCsvDate(rawDate),
+          _hasExplicitDate: Boolean(rawDate && String(rawDate).trim() !== ''),
           circle: row['Circle'] || row['circle'],
           package: row['Package'] || row['package'],
           status: row['Status'] || row['status'] || 'Active',
-          notes: row['Notes'] || row['notes'],
+          notes: rawNotes,
+          _hasExplicitNotes: rawNotes !== undefined && String(rawNotes).trim() !== '',
           lineItems: [],
         };
       }
 
       const itemName = row['ItemName'] || row['itemName'] || row['Item Name'];
       const quantity = Number(row['Quantity'] || row['quantity'] || 0);
+      const rate = Number(row['Rate'] || row['rate'] || 0) || 0;
+      const rawAmount = Number(row['Amount'] || row['amount'] || 0) || 0;
       const tempCode = row['TempCode'] || row['tempCode'];
       const loaSerialNo = row['LoaSerialNo'] || row['loaSerialNo'];
       const itemPackage = row['ItemPackage'] || row['itemPackage'] || row['Package'] || row['package'];
@@ -740,7 +768,14 @@ export const importDIs = asyncHandler(async (req: Request, res: Response) => {
         );
 
         if (existingLineIndex > -1) {
-          disMap[diNumber].lineItems[existingLineIndex].quantity += quantity;
+          if (uploadMode === 'update_amount_rate') {
+            disMap[diNumber].lineItems[existingLineIndex].rate = rate;
+            disMap[diNumber].lineItems[existingLineIndex].amount = rawAmount;
+          } else {
+            disMap[diNumber].lineItems[existingLineIndex].quantity += quantity;
+            if (rate > 0) disMap[diNumber].lineItems[existingLineIndex].rate = rate;
+            if (rawAmount > 0) disMap[diNumber].lineItems[existingLineIndex].amount = rawAmount;
+          }
         } else {
           disMap[diNumber].lineItems.push({
             itemId,
@@ -750,7 +785,9 @@ export const importDIs = asyncHandler(async (req: Request, res: Response) => {
             package: resolvedPackage,
             circle: resolvedCircle,
             unit: finalUnit,
-            quantity
+            quantity,
+            rate,
+            amount: rawAmount > 0 ? rawAmount : (rate > 0 ? quantity * rate : 0)
           });
         }
       }
@@ -793,6 +830,58 @@ export const importDIs = asyncHandler(async (req: Request, res: Response) => {
         delete diData._poNumber;
 
         if (existing) {
+          if (uploadMode === 'update_amount_rate') {
+            // Update only rate and amount on matching existing line items; preserve all quantities, _ids, and tracking fields
+            let updatedAnyLine = false;
+            const normStr = (v?: any) => String(v || '').replace(/\s+/g, '').toLowerCase();
+            const updatedLineItems = existing.lineItems.map((oldLi: any) => {
+              const incomingLi = diData.lineItems.find((li: any) =>
+                ((li.itemId && oldLi.itemId && li.itemId.toString() === oldLi.itemId.toString()) ||
+                 (normStr(li.itemName) === normStr(oldLi.itemName))) &&
+                (!li.circle || !oldLi.circle || normStr(li.circle) === normStr(oldLi.circle)) &&
+                (!li.package || !oldLi.package || normStr(li.package) === normStr(oldLi.package)) &&
+                (!li.loaSerialNo || !oldLi.loaSerialNo || normStr(li.loaSerialNo) === normStr(oldLi.loaSerialNo))
+              );
+              if (!incomingLi) return oldLi;
+              updatedAnyLine = true;
+              const existingQty = Number(oldLi.quantity || 0);
+              const newRate = incomingLi.rate > 0
+                ? incomingLi.rate
+                : (incomingLi.amount > 0 && existingQty > 0 ? incomingLi.amount / existingQty : Number(oldLi.rate || 0));
+              const newAmount = incomingLi.amount > 0 && incomingLi.rate <= 0
+                ? incomingLi.amount
+                : existingQty * newRate;
+              return {
+                ...oldLi,
+                rate: newRate,
+                amount: newAmount
+              };
+            });
+
+            if (!updatedAnyLine) {
+              errors.push(`DI ${diData.diNumber}: No matching line items found to update rate/amount.`);
+              continue;
+            }
+
+            bulkUpdateOps.push({
+              updateOne: {
+                filter: { _id: existing._id },
+                update: {
+                  $set: {
+                    lineItems: updatedLineItems,
+                    ...(diData._hasExplicitDate ? { date: diData.date } : {}),
+                    ...(diData._hasExplicitNotes ? { notes: diData.notes } : {})
+                  }
+                }
+              }
+            });
+            successCount++;
+            updatedLineItems.forEach((li: any) => {
+              if (li.itemId) globalAffectedItemIds.add(li.itemId.toString());
+            });
+            continue;
+          }
+
           const hasPr = prDiNumbers.has(existing.diNumber);
           const isLocked = existing.status === 'Received' || hasPr;
           if (isLocked) {
@@ -900,6 +989,10 @@ export const importDIs = asyncHandler(async (req: Request, res: Response) => {
           allAffectedItemIds.forEach(id => globalAffectedItemIds.add(id));
 
         } else {
+          if (uploadMode === 'update_amount_rate') {
+            errors.push(`DI ${diData.diNumber} not found in the system. "Update Amount / Rate Only" mode only updates existing DIs.`);
+            continue;
+          }
           docsToInsert.push(diData);
           successCount++;
           

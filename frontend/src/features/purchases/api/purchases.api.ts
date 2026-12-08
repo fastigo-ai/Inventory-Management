@@ -232,8 +232,9 @@ export const exportPurchaseInvoicesToCsv = async (params: Record<string, any> = 
   link.remove();
 };
 
-export const importPurchaseInvoicesFromCsv = async (file: File) => {
+export const importPurchaseInvoicesFromCsv = async (file: File, mode: 'upsert' | 'update_amount_rate' = 'upsert') => {
   const formData = new FormData();
+  formData.append('mode', mode);
   formData.append('file', file);
   const response = await api.post('/purchases/invoices/import', formData, {
     headers: {

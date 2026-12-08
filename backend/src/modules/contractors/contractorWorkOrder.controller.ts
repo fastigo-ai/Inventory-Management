@@ -129,15 +129,21 @@ export const getWorkOrders = asyncHandler(async (req: AuthRequest, res: Response
     }
   }
 
-  const skip = (Number(page) - 1) * Number(limit);
+  const isAll = String(limit).toLowerCase() === 'all';
+  const limitNum = isAll ? 0 : Math.max(1, Number(limit) || 50);
+  const pageNum = isAll ? 1 : Math.max(1, Number(page) || 1);
+  const skip = isAll ? 0 : (pageNum - 1) * limitNum;
   const total = await ContractorWorkOrder.countDocuments(filter);
   
-  const workOrders = await ContractorWorkOrder.find(filter)
+  const query = ContractorWorkOrder.find(filter)
     .populate('contractorId', 'dynamicData.contractorName dynamicData.companyName dynamicData.displayName')
     .populate('createdBy', 'firstName lastName')
-    .sort({ createdAt: 1 })
-    .skip(skip)
-    .limit(Number(limit));
+    .sort({ createdAt: 1 });
+
+  if (!isAll) {
+    query.skip(skip).limit(limitNum);
+  }
+  const workOrders = await query;
 
   res.status(200).json({
     success: true,
@@ -145,9 +151,9 @@ export const getWorkOrders = asyncHandler(async (req: AuthRequest, res: Response
       data: workOrders,
       pagination: {
         totalItems: total,
-        currentPage: Number(page),
-        limit: Number(limit),
-        totalPages: Math.ceil(total / Number(limit))
+        currentPage: pageNum,
+        limit: isAll ? total : limitNum,
+        totalPages: isAll ? 1 : Math.ceil(total / limitNum)
       }
     },
     message: 'Work Orders fetched successfully'

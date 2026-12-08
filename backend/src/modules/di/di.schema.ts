@@ -9,6 +9,8 @@ export interface IDILineItem {
   circle?: string;
   unit?: string;
   quantity: number;
+  rate?: number;
+  amount?: number;
   invoicedQuantity?: number;
   mhrovDoneQty?: number;
   pendingMhrovQty?: number;
@@ -43,6 +45,8 @@ const diLineItemSchema = new Schema<IDILineItem>({
   circle: { type: String },
   unit: { type: String },
   quantity: { type: Number, required: true, default: 0 },
+  rate: { type: Number, default: 0 },
+  amount: { type: Number, default: 0 },
   invoicedQuantity: { type: Number, default: 0 },
   mhrovDoneQty: { type: Number, default: 0 },
   pendingMhrovQty: { type: Number },

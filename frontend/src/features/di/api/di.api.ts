@@ -63,7 +63,7 @@ export const deleteDI = async (id: string) => {
   return response.data;
 };
 
-export const importDIsFromCsv = async (file: File, mode: 'replace' | 'merge' = 'replace') => {
+export const importDIsFromCsv = async (file: File, mode: 'replace' | 'merge' | 'update_amount_rate' = 'replace') => {
   const formData = new FormData();
   formData.append('mode', mode);
   formData.append('file', file);

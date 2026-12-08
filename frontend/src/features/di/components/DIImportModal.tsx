@@ -13,7 +13,7 @@ interface DIImportModalProps {
 
 export function DIImportModal({ isOpen, onClose, onSuccess }: DIImportModalProps) {
   const [file, setFile] = useState<File | null>(null);
-  const [uploadMode, setUploadMode] = useState<'replace' | 'merge'>('replace');
+  const [uploadMode, setUploadMode] = useState<'replace' | 'merge' | 'update_amount_rate'>('replace');
   const [isUploading, setIsUploading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,9 +78,9 @@ export function DIImportModal({ isOpen, onClose, onSuccess }: DIImportModalProps
   };
 
   const downloadSampleCsv = () => {
-    const headers = "DINumber,PurchaseOrderNumber,VendorName,Date,Circle,Package,Notes,ItemName,TempCode,LoaSerialNo,Unit,Quantity\n";
-    const sampleRow1 = "DI-20001,PO-10001,Test Vendor Ltd,2026-07-21,Mumbai,Hardware Pack 1,Ready for dispatch,Optical Fiber,FBR-001,SN-1234,Mtr,2\n";
-    const sampleRow2 = "DI-20001,PO-10001,Test Vendor Ltd,2026-07-21,Mumbai,Hardware Pack 1,Ready for dispatch,Router,RTR-900,SN-9988,Nos,5\n";
+    const headers = "DINumber,PurchaseOrderNumber,VendorName,Date,Circle,Package,Status,Notes,ItemName,TempCode,LoaSerialNo,Unit,Quantity,Rate,Amount\n";
+    const sampleRow1 = "DI-20001,PO-10001,Test Vendor Ltd,2026-07-21,Mumbai,Hardware Pack 1,Active,Ready for dispatch,Optical Fiber,FBR-001,SN-1234,Mtr,2,5000,10000\n";
+    const sampleRow2 = "DI-20001,PO-10001,Test Vendor Ltd,2026-07-21,Mumbai,Hardware Pack 1,Active,Ready for dispatch,Router,RTR-900,SN-9988,Nos,5,12000,60000\n";
     const csvContent = headers + sampleRow1 + sampleRow2;
     
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -120,6 +120,35 @@ export function DIImportModal({ isOpen, onClose, onSuccess }: DIImportModalProps
              </Button>
           </div>
 
+          <div className="mb-4 bg-white border border-slate-200 rounded p-3">
+            <p className="text-sm font-medium text-slate-800 mb-2">Upload Mode for Existing DIs:</p>
+            <div className="flex flex-col gap-2.5">
+              <div className="flex gap-4">
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input type="radio" name="uploadMode" value="replace" checked={uploadMode === 'replace'} onChange={() => setUploadMode('replace')} className="mt-1" />
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">Update All (Replace)</p>
+                    <p className="text-xs text-slate-500">Overwrites existing items with the CSV data.</p>
+                  </div>
+                </label>
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input type="radio" name="uploadMode" value="merge" checked={uploadMode === 'merge'} onChange={() => setUploadMode('merge')} className="mt-1" />
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">Merge (Append)</p>
+                    <p className="text-xs text-slate-500">Adds new items without deleting existing ones.</p>
+                  </div>
+                </label>
+              </div>
+              <label className="flex items-start gap-2 cursor-pointer pt-2 border-t border-slate-100">
+                <input type="radio" name="uploadMode" value="update_amount_rate" checked={uploadMode === 'update_amount_rate'} onChange={() => setUploadMode('update_amount_rate')} className="mt-1" />
+                <div>
+                  <p className="text-sm font-medium text-indigo-700">Update Safe Fields Only (Rate, Amount, Date &amp; Notes)</p>
+                  <p className="text-xs text-slate-500">Updates only Rate, Amount, Date &amp; Notes on existing DIs without changing quantities, creating new DIs, or affecting linked Invoices/MRHOVs.</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
           {!file ? (
             <div className="border-2 border-dashed border-slate-200 rounded-lg p-10 flex flex-col items-center justify-center text-center hover:bg-slate-50 transition-colors relative">
               <input
@@ -134,27 +163,6 @@ export function DIImportModal({ isOpen, onClose, onSuccess }: DIImportModalProps
             </div>
           ) : (
             <div className="border border-slate-200 rounded-lg p-4 bg-slate-50">
-              
-              <div className="mb-4 bg-white border border-slate-200 rounded p-3">
-                <p className="text-sm font-medium text-slate-800 mb-2">Upload Mode for Existing DIs:</p>
-                <div className="flex gap-4">
-                  <label className="flex items-start gap-2 cursor-pointer">
-                    <input type="radio" name="uploadMode" value="replace" checked={uploadMode === 'replace'} onChange={() => setUploadMode('replace')} className="mt-1" />
-                    <div>
-                      <p className="text-sm font-medium text-slate-700">Update All (Replace)</p>
-                      <p className="text-xs text-slate-500">Overwrites existing items with the CSV data.</p>
-                    </div>
-                  </label>
-                  <label className="flex items-start gap-2 cursor-pointer">
-                    <input type="radio" name="uploadMode" value="merge" checked={uploadMode === 'merge'} onChange={() => setUploadMode('merge')} className="mt-1" />
-                    <div>
-                      <p className="text-sm font-medium text-slate-700">Merge (Append)</p>
-                      <p className="text-xs text-slate-500">Adds new items without deleting existing ones.</p>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3 overflow-hidden">
                   <div className="bg-blue-100 p-2 rounded text-blue-600 shrink-0">

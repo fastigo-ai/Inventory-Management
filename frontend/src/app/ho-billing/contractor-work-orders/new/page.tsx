@@ -371,8 +371,11 @@ export default function NewContractorWorkOrderPage() {
       toast.error('No items to export');
       return;
     }
+    const headerDrawings = formData.drawings.map(d => d.drawingNumber).filter(Boolean).join(', ');
+    const headerLocations = formData.drawings.map(d => d.location).filter(Boolean).join(', ');
     const csvData = items.map(item => ({
-      "drawing no": item.drawingNumber || '',
+      "drawing no": item.drawingNumber || headerDrawings || '',
+      "location": item.location || headerLocations || '',
       "subcircle": formData.subcircle || '',
       itemId: item.itemId,
       tempCode: item.tempCode,
@@ -413,6 +416,7 @@ export default function NewContractorWorkOrderPage() {
           const gstAmount = amount * 0.18;
           return {
             drawingNumber: row["drawing no"] || row.drawingNumber || '',
+            location: row.location || row.Location || '',
             itemId: row.itemId || '',
             tempCode: row.tempCode || '',
             activity: row.activity || '',

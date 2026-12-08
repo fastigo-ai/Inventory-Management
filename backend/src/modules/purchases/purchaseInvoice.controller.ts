@@ -804,7 +804,8 @@ export const exportPurchaseInvoices = async (req: Request, res: Response): Promi
         "GST Type": item.gstType || 'Intra State',
         "CGST %": item.cgst || 0,
         "SGST %": item.sgst || 0,
-        "IGST %": item.igst || 0
+        "IGST %": item.igst || 0,
+        "Status": r.status || 'Posted'
       })) : [{
         "Vendor Name": r.vendorName || '',
         "Purchase Order#": r.purchaseOrderNumber || '',
@@ -827,7 +828,8 @@ export const exportPurchaseInvoices = async (req: Request, res: Response): Promi
         "GST Type": 'Intra State',
         "CGST %": 0,
         "SGST %": 0,
-        "IGST %": 0
+        "IGST %": 0,
+        "Status": r.status || 'Posted'
       }]
     );
 
@@ -933,6 +935,7 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
       return;
     }
 
+    const uploadMode = req.body?.mode === 'update_amount_rate' ? 'update_amount_rate' : 'upsert';
     const parser = parseAndSanitizeCsv(req.file.buffer);
 
     const rows: any[] = [];
@@ -1046,13 +1049,25 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
       }
 
       if (!prMap[prNumber]) {
+        const rawDate = row['date'] || row['receiveddate'];
+        const rawDueDate = row['duedate'];
+        const rawNotes = row['notes'];
+        const rawPaymentTerms = row['paymentterms'];
         prMap[prNumber] = {
           invoiceNumber: prNumber,
           rowNumbers: [],
           purchaseOrderNumber: row['purchaseordernumber'] || row['purchaseorder'] || '',
-          date: safeDate(row['date'] || row['receiveddate']),
+          date: safeDate(rawDate),
+          _hasExplicitDate: Boolean(rawDate && String(rawDate).trim() !== ''),
+          dueDate: rawDueDate && String(rawDueDate).trim() !== '' ? safeDate(rawDueDate) : undefined,
+          _hasExplicitDueDate: Boolean(rawDueDate && String(rawDueDate).trim() !== ''),
+          notes: rawNotes !== undefined ? String(rawNotes) : undefined,
+          _hasExplicitNotes: rawNotes !== undefined && String(rawNotes).trim() !== '',
+          paymentTerms: rawPaymentTerms && ['Paid', 'Unpaid', 'Lcterm', 'Credit'].includes(String(rawPaymentTerms).trim())
+            ? String(rawPaymentTerms).trim()
+            : undefined,
           vendorName: row['vendorname'],
-          status: row['status'] || 'Draft',
+          status: row['status'] || 'Posted',
           diNumber: row['dino'] || row['dinumber'] || '',
           billed: (row['billed'] || '').toLowerCase() === 'yes',
           billingCompany: row['billingfrom'] ? { name: row['billingfrom'] } : undefined,
@@ -1092,6 +1107,16 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
 
         const qty = safeNum(row['invqty'] || row['invoicequantity'] || row['quantity'] || row['act']);
         const rate = safeNum(row['rate']);
+        const hasExplicitRate = row['rate'] !== undefined && String(row['rate']).trim() !== '';
+        const rawAmount = safeNum(row['amount'] || row['baseamount'] || row['taxableamount']);
+        const hasExplicitRawAmount = (row['amount'] !== undefined && String(row['amount']).trim() !== '') ||
+          (row['baseamount'] !== undefined && String(row['baseamount']).trim() !== '') ||
+          (row['taxableamount'] !== undefined && String(row['taxableamount']).trim() !== '');
+        const hasExplicitGst = row['cgst'] !== undefined || row['sgst'] !== undefined || row['igst'] !== undefined || row['gsttype'] !== undefined;
+        const rawHsn = row['hsncode'];
+        const hasExplicitHsn = rawHsn !== undefined && String(rawHsn).trim() !== '';
+        const rawDesc = row['description'] || row['itemdescription'];
+        const hasExplicitDesc = rawDesc !== undefined && String(rawDesc).trim() !== '';
         const amount = qty * rate;
 
         const rawGstType = (row['gsttype'] || 'Intra State').toUpperCase().replace(/\s/g, '');
@@ -1140,6 +1165,12 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
           act: safeNum(row['act']),
           totalInventory: safeNum(row['totinvqty'] || row['totalinvoicequantity']),
           rate,
+          hasExplicitRate,
+          rawAmount,
+          hasExplicitRawAmount,
+          hasExplicitGst,
+          hasExplicitHsn,
+          hasExplicitDesc,
           amount,
           gstType: row['gsttype'] || 'Intra State',
           cgst,
@@ -1232,47 +1263,49 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
         }
       }
 
-      prData.lineItems.forEach((li: any) => {
-        const itemDiNumber = li.diNumber || prData.diNumber;
-        if (!itemDiNumber) return;
-        
-        const di = existingDIs.find((d: any) => d.diNumber === itemDiNumber);
-        if (di) {
-          li.diId = di._id;
-          if (!prData.diId) {
-             prData.diId = di._id;
-             if (di.purchaseOrderId) {
-                prData.purchaseOrderId = di.purchaseOrderId;
-                prData.purchaseOrderNumber = di.poNumber;
-             }
-          }
-          const diLine = di.lineItems.find((dli: any) => {
-            const itemMatch = (dli.itemId && li.itemId && dli.itemId.toString() === li.itemId.toString()) ||
-              (dli.tempCode && li.tempCode && dli.tempCode === li.tempCode) ||
-              dli.itemName === li.itemName;
-            if (!itemMatch) return false;
-            
-            const normStr = (v?: string) => (v || '').replace(/\s+/g, '').toLowerCase();
-            const circleMatch = (!dli.circle || !li.circle || normStr(dli.circle) === normStr(li.circle));
-            const packageMatch = (!dli.package || !li.package || normStr(dli.package) === normStr(li.package));
-            const loaMatch = (!dli.loaSerialNo || !li.loaSerialNo || String(dli.loaSerialNo).trim() === String(li.loaSerialNo).trim());
-            return circleMatch && packageMatch && loaMatch;
-          });
-          if (diLine) {
-            li.diLineId = (diLine as any)._id;
-            if (!li.loaSerialNo && diLine.loaSerialNo) {
-              li.loaSerialNo = diLine.loaSerialNo;
+      if (uploadMode !== 'update_amount_rate') {
+        prData.lineItems.forEach((li: any) => {
+          const itemDiNumber = li.diNumber || prData.diNumber;
+          if (!itemDiNumber) return;
+          
+          const di = existingDIs.find((d: any) => d.diNumber === itemDiNumber);
+          if (di) {
+            li.diId = di._id;
+            if (!prData.diId) {
+               prData.diId = di._id;
+               if (di.purchaseOrderId) {
+                  prData.purchaseOrderId = di.purchaseOrderId;
+                  prData.purchaseOrderNumber = di.poNumber;
+               }
             }
-            if (!li.circle) li.circle = diLine.circle || di.circle;
-            if (!li.package) li.package = diLine.package || di.package;
-            if (!li.subcircle) li.subcircle = diLine.subcircle || di.subcircle;
-          } else {
-            errors.push(`Validation Error for Row ${li.rowNumber}: Could not find matching line inside DI "${itemDiNumber}" for Item "${li.itemName}", Serial "${li.loaSerialNo}", Circle "${li.circle}", Package "${li.package}". Check for typos.`);
+            const diLine = di.lineItems.find((dli: any) => {
+              const itemMatch = (dli.itemId && li.itemId && dli.itemId.toString() === li.itemId.toString()) ||
+                (dli.tempCode && li.tempCode && dli.tempCode === li.tempCode) ||
+                dli.itemName === li.itemName;
+              if (!itemMatch) return false;
+              
+              const normStr = (v?: string) => (v || '').replace(/\s+/g, '').toLowerCase();
+              const circleMatch = (!dli.circle || !li.circle || normStr(dli.circle) === normStr(li.circle));
+              const packageMatch = (!dli.package || !li.package || normStr(dli.package) === normStr(li.package));
+              const loaMatch = (!dli.loaSerialNo || !li.loaSerialNo || String(dli.loaSerialNo).trim() === String(li.loaSerialNo).trim());
+              return circleMatch && packageMatch && loaMatch;
+            });
+            if (diLine) {
+              li.diLineId = (diLine as any)._id;
+              if (!li.loaSerialNo && diLine.loaSerialNo) {
+                li.loaSerialNo = diLine.loaSerialNo;
+              }
+              if (!li.circle) li.circle = diLine.circle || di.circle;
+              if (!li.package) li.package = diLine.package || di.package;
+              if (!li.subcircle) li.subcircle = diLine.subcircle || di.subcircle;
+            } else {
+              errors.push(`Validation Error for Row ${li.rowNumber}: Could not find matching line inside DI "${itemDiNumber}" for Item "${li.itemName}", Serial "${li.loaSerialNo}", Circle "${li.circle}", Package "${li.package}". Check for typos.`);
+            }
+          } else if (!prData.diNumber || itemDiNumber !== prData.diNumber) {
+             errors.push(`Validation Error for Row ${li.rowNumber}: DI number "${itemDiNumber}" does not exist in the system.`);
           }
-        } else if (!prData.diNumber || itemDiNumber !== prData.diNumber) {
-           errors.push(`Validation Error for Row ${li.rowNumber}: DI number "${itemDiNumber}" does not exist in the system.`);
-        }
-      });
+        });
+      }
     }
 
     let successCount = 0;
@@ -1343,7 +1376,31 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
       }
     }
 
-    // ── PASS 1: Validate DI allocations before writing ─────────────────────
+    // ── PASS 1: Validate DI allocations (or existing invoices in update_amount_rate mode) ──
+    const getPiLineMatchKey = (l: any) => {
+      const circ = (l.circle || '').replace(/\s+/g, '').toLowerCase();
+      const loa = String(l.loaSerialNo || '').trim().toLowerCase();
+      const temp = (l.tempCode || '').trim().toLowerCase();
+      const item = (l.itemId?.toString() || l.itemName || '').trim().toLowerCase();
+      return `${circ}__${loa}__${temp}__${item}`;
+    };
+
+    if (uploadMode === 'update_amount_rate') {
+      for (const prNumber of prNumbers) {
+        const prData = prMap[prNumber];
+        if (!prData._existingId) {
+          errors.push(`Purchase Invoice "${prData.invoiceNumber}" not found in the system. "Update Amount / Rate Only" mode only updates existing invoices.`);
+          continue;
+        }
+        const existingDoc = existingPRs.find((p: any) => p._id.toString() === prData._existingId.toString());
+        const existingKeys = new Set((existingDoc?.lineItems || []).map(getPiLineMatchKey));
+        for (const li of prData.lineItems) {
+          if (!existingKeys.has(getPiLineMatchKey(li))) {
+            errors.push(`Row ${li.rowNumber}: Item "${li.itemName}" (Circle: "${li.circle}", Serial: "${li.loaSerialNo}") not found inside existing Invoice "${prData.invoiceNumber}".`);
+          }
+        }
+      }
+    } else {
     for (const prNumber of prNumbers) {
       const prData = prMap[prNumber];
 
@@ -1403,6 +1460,7 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
         }
       }
     }
+    }
 
     if (errors.length > 0) {
       res.status(400).json({
@@ -1426,7 +1484,15 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
         const diIdForConsumption = prData._diIdForConsumption || null;
 
         // Upsert: update existing or create new
-        const { _existingId, _diIdForConsumption, rowNumbers, ...prPayload } = prData;
+        const {
+          _existingId,
+          _diIdForConsumption,
+          rowNumbers,
+          _hasExplicitDate,
+          _hasExplicitDueDate,
+          _hasExplicitNotes,
+          ...prPayload
+        } = prData;
 
         // Check if invoice already exists
         let existingDoc = _existingId 
@@ -1442,6 +1508,104 @@ export const importPurchaseInvoices = async (req: Request, res: Response): Promi
         );
 
         let finalLineItems = incomingLines;
+
+        if (uploadMode === 'update_amount_rate' && existingDoc) {
+          const incomingByKey = new Map<string, any>();
+          for (const inLi of incomingLines) {
+            incomingByKey.set(getPiLineMatchKey(inLi), inLi);
+          }
+
+          const updatedLineItems = (existingDoc.lineItems || []).map((rawLi: any) => {
+            const li = rawLi.toObject ? rawLi.toObject() : { ...rawLi };
+            const inLi = incomingByKey.get(getPiLineMatchKey(li));
+            if (!inLi) return li;
+
+            const existingQty = Number(li.quantity || 0);
+            const shouldRecalcMoney = inLi.hasExplicitRate || inLi.hasExplicitRawAmount || inLi.hasExplicitGst;
+            const newRate = inLi.hasExplicitRate
+              ? inLi.rate
+              : (inLi.hasExplicitRawAmount && existingQty > 0 ? inLi.rawAmount / existingQty : Number(li.rate || 0));
+            const newAmount = inLi.hasExplicitRawAmount && !inLi.hasExplicitRate
+              ? inLi.rawAmount
+              : (shouldRecalcMoney ? existingQty * newRate : Number(li.amount || 0));
+            const cgst = inLi.hasExplicitGst ? Number(inLi.cgst || 0) : Number(li.cgst || 0);
+            const sgst = inLi.hasExplicitGst ? Number(inLi.sgst || 0) : Number(li.sgst || 0);
+            const igst = inLi.hasExplicitGst ? Number(inLi.igst || 0) : Number(li.igst || 0);
+            const gstType = inLi.hasExplicitGst ? inLi.gstType : li.gstType;
+            const newTaxAmt = newAmount * ((cgst + sgst + igst) / 100);
+            const newTotalAmount = shouldRecalcMoney ? (newAmount + newTaxAmt) : Number(li.totalAmount || newAmount + newTaxAmt);
+
+            return {
+              ...li,
+              rate: newRate,
+              amount: newAmount,
+              cgst,
+              sgst,
+              igst,
+              gstType,
+              totalAmount: newTotalAmount,
+              ...(inLi.hasExplicitHsn ? { hsnCode: inLi.hsnCode } : {}),
+              ...(inLi.hasExplicitDesc ? { description: inLi.description } : {})
+            };
+          });
+
+          const subTotal = updatedLineItems.reduce((sum: number, li: any) => sum + (Number(li.amount) || 0), 0);
+          const taxAmount = updatedLineItems.reduce((sum: number, li: any) => {
+            const lineTax = (Number(li.totalAmount) || Number(li.amount) || 0) - (Number(li.amount) || 0);
+            return sum + (lineTax > 0 ? lineTax : 0);
+          }, 0);
+          const total = subTotal + taxAmount;
+          const amountPaid = Number(existingDoc.amountPaid) || 0;
+          const balanceDue = total - amountPaid;
+
+          const headerUpdate: any = {
+            lineItems: updatedLineItems,
+            subTotal,
+            taxAmount,
+            total,
+            balanceDue,
+            ...(_hasExplicitDate ? { date: prData.date } : {}),
+            ...(_hasExplicitDueDate && prData.dueDate ? { dueDate: prData.dueDate } : {}),
+            ...(_hasExplicitNotes ? { notes: prData.notes } : {}),
+            ...(prData.paymentTerms ? { paymentTerms: prData.paymentTerms } : {})
+          };
+
+          await PurchaseInvoice.findByIdAndUpdate(
+            existingDoc._id,
+            { $set: headerUpdate },
+            { session: session || undefined }
+          );
+          successCount++;
+
+          // Sync safe fields on existing StoreInwardEntry records in-place without altering quantities/status/stock
+          for (const li of updatedLineItems) {
+            if (!incomingByKey.has(getPiLineMatchKey(li))) continue;
+            const inwardFilter: any = {
+              purchaseInvoiceId: existingDoc._id,
+              ...(li.itemId ? { itemId: li.itemId } : { itemName: li.itemName }),
+              ...(li.circle ? { circle: new RegExp(`^${String(li.circle).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } : {})
+            };
+            await StoreInwardEntry.updateMany(
+              inwardFilter,
+              {
+                $set: {
+                  rate: li.rate,
+                  taxableAmount: li.amount,
+                  amount: li.totalAmount || li.amount,
+                  cgst: li.cgst,
+                  sgst: li.sgst,
+                  igst: li.igst,
+                  ...(li.hsnCode ? { hsnCode: li.hsnCode } : {}),
+                  ...(li.description ? { itemDescription: li.description } : {}),
+                  ...(_hasExplicitDate ? { invoiceDate: prData.date } : {})
+                }
+              },
+              { session: session || undefined }
+            );
+            if (li.itemId) globalAffectedItemIds.add(li.itemId.toString());
+          }
+          return;
+        }
 
         if (existingDoc && existingDoc.lineItems && existingDoc.lineItems.length > 0) {
           const getLineKey = (l: any) => {

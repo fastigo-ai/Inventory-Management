@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { 
-  Download, ChevronLeft, ChevronRight, Search, X, SlidersHorizontal, ArrowUpRight, 
-  CheckCircle2, AlertTriangle, XCircle, Info, CheckSquare, Settings2, Columns, 
+import {
+  Download, ChevronLeft, ChevronRight, Search, X, SlidersHorizontal, ArrowUpRight,
+  CheckCircle2, AlertTriangle, XCircle, Info, CheckSquare, Settings2, Columns,
   RotateCcw, Sigma, FileSpreadsheet, FileText, RefreshCw
 } from 'lucide-react';
 import { fetchCeoDashboardData } from '@/features/ceo-portal/api/dashboard.api';
@@ -71,51 +71,51 @@ const BASE: any[] = [
 
 function build(b: any, i: number) {
   const db = b[9] || {};
-  const it: any = { 
+  const it: any = {
     uid: db.itemId || `static-${i}`,
-    sr: db.loaSerialNo || (i + 1), 
-    code: b[8] || ('TC-' + (1001 + i)), 
-    name: b[0], 
-    cat: b[1], 
-    pkg: b[2], 
-    circle: b[3], 
-    subcircle: db.subcircle || db.subCircle || '', 
-    unit: db.unit || b[4] || 'Nos', 
-    rate: db.rate || b[5] || 0, 
-    loa: b[6], 
+    sr: db.loaSerialNo || (i + 1),
+    code: b[8] || ('TC-' + (1001 + i)),
+    name: b[0],
+    cat: b[1],
+    pkg: b[2],
+    circle: b[3],
+    subcircle: db.subcircle || db.subCircle || '',
+    unit: db.unit || b[4] || 'Nos',
+    rate: db.rate || b[5] || 0,
+    loa: b[6],
     bom: b[7],
     stock: 0,
     date: Date.now()
   };
-  
+
   const d: any = {};
-  
+
   // Calculate totals across all circles for this row's temp code and package
   const loaQty = db.loaQty || 0;
   const bomQty = db.bomQty || 0;
   const poQty = db.poQty ?? loaQty;
   const poVal = poQty * it.rate;
-  
+
   const diQty = db.diQty || 0;
   const invQty = db.invQty || 0;
   const actQty = db.actQty || 0;
-  
+
   const issuedQty = db.issuedQty || 0;
   const returnedQty = db.returnedQty || 0;
-  
+
   const mhrovQty = db.mhrovQty ?? returnedQty; // Fallback to returned if missing
   const transferInQty = db.transferInQty || 0;
   const transferOutQty = db.transferOutQty || 0;
-  
+
   // Total Supply + Erection Billed
   const supplyBilled = db.supplyBilled || 0;
   const erectionBilled = db.erectionBilled || 0;
   const billedQty = supplyBilled + erectionBilled;
-  
+
   it.loa = loaQty;
   it.bom = bomQty;
   it.stock = Math.max(0, invQty - issuedQty + returnedQty);
-  
+
   const parseDate = (val: any) => {
     if (!val) return null;
     const t = new Date(val).getTime();
@@ -126,72 +126,72 @@ function build(b: any, i: number) {
   const receivedQty = db.receivedQty ?? invQty;
 
   d.item = { unit: it.unit, rate: it.rate, loa: it.loa, stock: it.stock };
-  d.po = (poQty > 0 || db.poNo) ? { 
-    no: db.poNo || '—', 
-    date: parseDate(db.poDate), 
-    qty: poQty, 
-    val: poVal, 
-    status: db.poStatus || 'Active' 
+  d.po = (poQty > 0 || db.poNo) ? {
+    no: db.poNo || '—',
+    date: parseDate(db.poDate),
+    qty: poQty,
+    val: poVal,
+    status: db.poStatus || 'Active'
   } : null;
-  d.di = (diQty > 0 || db.diNo) ? { 
-    no: db.diNo || '—', 
-    qty: diQty, 
-    date: parseDate(db.diDate) 
+  d.di = (diQty > 0 || db.diNo) ? {
+    no: db.diNo || '—',
+    qty: diQty,
+    date: parseDate(db.diDate)
   } : null;
-  d.pi = (invQty > 0 || db.piNo) ? { 
-    no: db.piNo || '—', 
-    qty: invQty, 
-    amt: invQty * it.rate, 
-    status: db.piStatus || 'Posted' 
+  d.pi = (invQty > 0 || db.piNo) ? {
+    no: db.piNo || '—',
+    qty: invQty,
+    amt: invQty * it.rate,
+    status: db.piStatus || 'Posted'
   } : null;
-  
-  d.store = { 
-    depot: db.depotName || DEPOT[it.circle] || (it.circle ? `${it.circle} Central` : 'Central Depot'), 
-    reorder: db.reorderLevel ?? Math.round(loaQty * 0.15) 
+
+  d.store = {
+    depot: db.depotName || DEPOT[it.circle] || (it.circle ? `${it.circle} Central` : 'Central Depot'),
+    reorder: db.reorderLevel ?? Math.round(loaQty * 0.15)
   };
-  d.receipt = { 
-    no: db.grnNo || '—', 
-    qty: receivedQty 
+  d.receipt = {
+    no: db.grnNo || '—',
+    qty: receivedQty
   };
-  d.inward = { 
-    qty: invQty, 
-    date: parseDate(db.inwardDate) 
+  d.inward = {
+    qty: invQty,
+    date: parseDate(db.inwardDate)
   };
-  
-  d.min = { 
-    no: db.minNo || '—', 
-    qty: issuedQty 
+
+  d.min = {
+    no: db.minNo || '—',
+    qty: issuedQty
   };
   d.cret = { qty: returnedQty };
   d.outward = { qty: db.transferOutQty || 0 };
-  d.inter = { 
-    qty: (db.transferInQty || 0) + (db.transferOutQty || 0), 
-    route: db.transferRoute || '—' 
+  d.inter = {
+    qty: (db.transferInQty || 0) + (db.transferOutQty || 0),
+    route: db.transferRoute || '—'
   };
-  
-  d.wo = { 
-    no: db.woNo || '—', 
-    val: db.woVal || poVal, 
-    qty: db.woQty || 0 
+
+  d.wo = {
+    no: db.woNo || '—',
+    val: db.woVal || poVal,
+    qty: db.woQty || 0
   };
-  d.dn = { 
-    no: db.dnNo || '—', 
-    qty: demandQty > 0 ? demandQty : (db.dnQty || issuedQty) 
+  d.dn = {
+    no: db.dnNo || '—',
+    qty: demandQty > 0 ? demandQty : (db.dnQty || issuedQty)
   };
-  d.mrhov = { 
-    qty: mhrovQty, 
-    status: db.mrhovStatus || (mhrovQty > 0 ? 'Done' : 'Pending') 
+  d.mrhov = {
+    qty: mhrovQty,
+    status: db.mrhovStatus || (mhrovQty > 0 ? 'Done' : 'Pending')
   };
-  
-  d.cbill = { 
-    amt: db.ra60Amt || (billedQty * it.rate), 
-    ra: db.raNo || '—' 
+
+  d.cbill = {
+    amt: db.ra60Amt || (billedQty * it.rate),
+    ra: db.raNo || '—'
   };
-  d.kbill = { 
-    amt: db.cBillAmt || db.contractorPayable || (billedQty * it.rate), 
-    status: db.contractorPaymentStatus || 'Processed' 
+  d.kbill = {
+    amt: db.cBillAmt || db.contractorPayable || (billedQty * it.rate),
+    status: db.contractorPaymentStatus || 'Processed'
   };
-  
+
   const rawContractors = Array.isArray(db.contractors) ? db.contractors.flat() : (db.contractorName ? [db.contractorName] : []);
   const contractorList = Array.from(new Set(rawContractors.map((c: any) => typeof c === 'string' ? c.trim() : '').filter(Boolean)));
   it.contractors = contractorList;
@@ -199,47 +199,47 @@ function build(b: any, i: number) {
   const contractorStr = contractorList.length > 0 ? contractorList.join(', ') : (db.contractorName || '—');
 
   d.mis_s = { di: diQty, mrhov: mhrovQty, issued: issuedQty, balStore: it.stock };
-  d.mis_c = { 
-    contractors: contractorStr, 
-    dn: demandQty > 0 ? demandQty : (db.dnQty || issuedQty), 
-    jmc: db.jmcQty || 0, 
-    wipC: db.wipQty || 0, 
-    wipR: Math.max(0, Math.round((loaQty - (db.wipQty || 0))*1000)/1000), 
-    issued: issuedQty, 
-    balCont: Math.max(0, Math.round((issuedQty - (db.wipQty || 0) - returnedQty)*1000)/1000) 
+  d.mis_c = {
+    contractors: contractorStr,
+    dn: demandQty > 0 ? demandQty : (db.dnQty || issuedQty),
+    jmc: db.jmcQty || 0,
+    wipC: db.wipQty || 0,
+    wipR: Math.max(0, Math.round((loaQty - (db.wipQty || 0)) * 1000) / 1000),
+    issued: issuedQty,
+    balCont: Math.max(0, Math.round((issuedQty - (db.wipQty || 0) - returnedQty) * 1000) / 1000)
   };
-  
+
   const vendorList = Array.isArray(db.vendors) ? db.vendors.filter(Boolean) : (typeof db.vendorName === 'string' && db.vendorName ? [db.vendorName] : []);
   it.vendors = vendorList;
   const vendorStr = vendorList.length > 0 ? vendorList.join(', ') : 'N/A';
   d.mis_v = { vendors: vendorStr, poQty: poQty, diQty: diQty, invQty: invQty, mrhovQty: mhrovQty };
-  
-  d.mis_b_c_s = { 
-    diQty: diQty, 
-    mrhovQty: mhrovQty, 
-    ra60Qty: db.ra60Qty || 0, 
-    ra60Amt: db.ra60Amt || ((db.ra60Qty || 0) * it.rate), 
-    ra30Qty: db.ra30Qty || 0, 
-    ra30Amt: db.ra30Amt || ((db.ra30Qty || 0) * it.rate), 
-    ra10Qty: db.ra10Qty || 0, 
-    ra10Amt: db.ra10Amt || ((db.ra10Qty || 0) * it.rate) 
+
+  d.mis_b_c_s = {
+    diQty: diQty,
+    mrhovQty: mhrovQty,
+    ra60Qty: db.ra60Qty || 0,
+    ra60Amt: db.ra60Amt || ((db.ra60Qty || 0) * it.rate),
+    ra30Qty: db.ra30Qty || 0,
+    ra30Amt: db.ra30Amt || ((db.ra30Qty || 0) * it.rate),
+    ra10Qty: db.ra10Qty || 0,
+    ra10Amt: db.ra10Amt || ((db.ra10Qty || 0) * it.rate)
   };
-  d.mis_b_c_e = { 
-    diQty: diQty, 
-    mrhovQty: mhrovQty, 
-    er90Qty: db.er90Qty || 0, 
-    er90Amt: db.er90Amt || ((db.er90Qty || 0) * it.rate), 
-    er10Qty: db.er10Qty || 0, 
-    er10Amt: db.er10Amt || ((db.er10Qty || 0) * it.rate) 
+  d.mis_b_c_e = {
+    diQty: diQty,
+    mrhovQty: mhrovQty,
+    er90Qty: db.er90Qty || 0,
+    er90Amt: db.er90Amt || ((db.er90Qty || 0) * it.rate),
+    er10Qty: db.er10Qty || 0,
+    er10Amt: db.er10Amt || ((db.er10Qty || 0) * it.rate)
   };
-  d.mis_b_cont = { 
-    issuedQty: issuedQty, 
-    jmcQty: db.jmcQty || 0, 
-    cBillQty: db.cBillQty || 0, 
-    cBillAmt: (db.cBillAmt !== undefined && db.cBillAmt !== null) ? db.cBillAmt : ((db.cBillQty || 0) * it.rate) 
+  d.mis_b_cont = {
+    issuedQty: issuedQty,
+    jmcQty: db.jmcQty || 0,
+    cBillQty: db.cBillQty || 0,
+    cBillAmt: (db.cBillAmt !== undefined && db.cBillAmt !== null) ? db.cBillAmt : ((db.cBillQty || 0) * it.rate)
   };
 
-  it.d = d; 
+  it.d = d;
   return it;
 }
 
@@ -279,30 +279,36 @@ const SUBS = [
   { id: 'mis_s', m: 'm5', name: 'Store MIS', cols: [['di', 'DI qty', 'qty'], ['mrhov', 'MRHOV qty', 'qty'], ['issued', 'Issued qty', 'qty'], ['balStore', 'Balance at store', 'qty']] },
   { id: 'mis_c', m: 'm6', name: 'Contractor MIS', cols: [['contractors', 'Contractor(s)', 'text'], ['dn', 'Demand Notes', 'qty'], ['jmc', 'JMC qty', 'qty'], ['wipC', 'WIP Consumed', 'qty'], ['wipR', 'WIP Required', 'qty'], ['issued', 'Store Issued', 'qty'], ['balCont', 'Balance at contractor', 'qty']] },
   { id: 'mis_v', m: 'm7', name: 'Vendor MIS', cols: [['vendors', 'Vendor(s)', 'text'], ['poQty', 'PO qty', 'qty'], ['diQty', 'DI qty', 'qty'], ['invQty', 'Invoice qty', 'qty'], ['mrhovQty', 'MRHOV qty', 'qty']] },
-  { id: 'mis_b_c_s', m: 'm8', name: 'Client Billing - Supply', cols: [
-    ['diQty', 'DI Qty', 'qty'], 
-    ['mrhovQty', 'MRHOV Qty', 'qty'], 
-    ['ra60Qty', 'RA Bill - 60% Qty', 'qty'], 
-    ['ra60Amt', 'RA Bill - 60% Amount', 'money'], 
-    ['ra30Qty', 'RA Bill - 30% Qty', 'qty'], 
-    ['ra30Amt', 'RA Bill - 30% Amount', 'money'], 
-    ['ra10Qty', 'RA Bill - 10% Qty', 'qty'], 
-    ['ra10Amt', 'RA Bill - 10% Amount', 'money']
-  ] },
-  { id: 'mis_b_c_e', m: 'm9', name: 'Client Billing - Erection', cols: [
-    ['diQty', 'DI Qty', 'qty'], 
-    ['mrhovQty', 'MRHOV Qty', 'qty'], 
-    ['er90Qty', 'Erected Qty - 90%', 'qty'], 
-    ['er90Amt', 'Erected Amount - 90%', 'money'], 
-    ['er10Qty', 'Erected Qty - 10%', 'qty'], 
-    ['er10Amt', 'Erected Amount - 10%', 'money']
-  ] },
-  { id: 'mis_b_cont', m: 'm10', name: 'Contractor Billing MIS', cols: [
-    ['issuedQty', 'Issued Qty', 'qty'], 
-    ['jmcQty', 'JMC Qty', 'qty'], 
-    ['cBillQty', 'Contractor billing Qty', 'qty'], 
-    ['cBillAmt', 'Contractor billing Amount', 'money']
-  ] }
+  {
+    id: 'mis_b_c_s', m: 'm8', name: 'Client Billing - Supply', cols: [
+      ['diQty', 'DI Qty', 'qty'],
+      ['mrhovQty', 'MRHOV Qty', 'qty'],
+      ['ra60Qty', 'RA Bill - 60% Qty', 'qty'],
+      ['ra60Amt', 'RA Bill - 60% Amount', 'money'],
+      ['ra30Qty', 'RA Bill - 30% Qty', 'qty'],
+      ['ra30Amt', 'RA Bill - 30% Amount', 'money'],
+      ['ra10Qty', 'RA Bill - 10% Qty', 'qty'],
+      ['ra10Amt', 'RA Bill - 10% Amount', 'money']
+    ]
+  },
+  {
+    id: 'mis_b_c_e', m: 'm9', name: 'Client Billing - Erection', cols: [
+      ['diQty', 'DI Qty', 'qty'],
+      ['mrhovQty', 'MRHOV Qty', 'qty'],
+      ['er90Qty', 'Erected Qty - 90%', 'qty'],
+      ['er90Amt', 'Erected Amount - 90%', 'money'],
+      ['er10Qty', 'Erected Qty - 10%', 'qty'],
+      ['er10Amt', 'Erected Amount - 10%', 'money']
+    ]
+  },
+  {
+    id: 'mis_b_cont', m: 'm10', name: 'Contractor Billing MIS', cols: [
+      ['issuedQty', 'Issued Qty', 'qty'],
+      ['jmcQty', 'JMC Qty', 'qty'],
+      ['cBillQty', 'Contractor billing Qty', 'qty'],
+      ['cBillAmt', 'Contractor billing Amount', 'money']
+    ]
+  }
 ];
 
 const STATIC = [
@@ -355,10 +361,10 @@ export default function OperationsHub() {
   const [itemsLoading, setItemsLoading] = useState(true);
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  
+
   const [mode, setMode] = useState<'single' | 'multi' | 'all'>('single');
   const [sel, setSel] = useState<Set<string>>(new Set(['item']));
-  
+
   const [f, setF] = useState({ circle: 'All', subCircle: 'All', pkg: 'All', contractor: 'All', code: 'All', name: '', date: 'all', status: 'all' });
   const [q, setQ] = useState('');
   const [kpiLoading, setKpiLoading] = useState(true);
@@ -416,8 +422,8 @@ export default function OperationsHub() {
     setExpandedVendorRows(new Set());
   };
 
-  const [apiKpis, setApiKpis] = useState({ 
-    piCount: 0, val: 0, qty: 0, 
+  const [apiKpis, setApiKpis] = useState({
+    piCount: 0, val: 0, qty: 0,
     availableStock: 0,
     totalInwardQty: 0, totalTransferInQty: 0, totalTransferOutQty: 0, inTransitQty: 0, materialIssued: 0,
     transitDetails: [] as any[],
@@ -446,6 +452,15 @@ export default function OperationsHub() {
     insuranceInvoiceShortQty: 0, insuranceInTransitQty: 0, insuranceRejectedSrtQty: 0, insuranceMissingTotalQty: 0,
     stockInsuranceCircles: [] as any[],
     poPending: 0, poCleared: 0,
+    poValue: 0, piBalancePoValue: 0, piBalanceDiQty: 0, piBalanceInwardQty: 0, piVsClientSupplyValue: 0,
+    contractorBilledValue: 0, contractorPendingValue: 0, woBalanceContractorValue: 0, jmcBalanceContractorQty: 0, contractorVsClientErectionValue: 0,
+    supplyBilledValue: 0, supplyPendingValue: 0, erectionBilledValue: 0, erectionPendingValue: 0,
+    poTotalQty: 0, woTotalQty: 0, demandedTotalQty: 0, totalLoaValue: 0,
+    balToOrderLoaQty: 0, balToOrderBomQty: 0, balPoToDiQty: 0, balPoToPiQty: 0, balPoToPiValue: 0, balPiToInwardQty: 0,
+    balScopeToAwardQty: 0, balWoToDemandQty: 0, pendingStoreIssueQty: 0, inTransitTransferQty: 0,
+    contractorStockBalanceQty: 0, contractorApprovedValue: 0,
+    totalClientBilledValue: 0, totalClientPendingValue: 0, totalClientApprovedValue: 0, balLoaToClientValue: 0,
+    extendedBalanceCircles: [] as any[],
     workflow: {} as any
   });
 
@@ -548,6 +563,41 @@ export default function OperationsHub() {
     stockInsuranceCircles: res?.kpis?.stockInsuranceCircles || [],
     poPending: res?.kpis?.poPending || 0,
     poCleared: res?.kpis?.poCleared || 0,
+    poValue: res?.kpis?.poValue || 0,
+    piBalancePoValue: res?.kpis?.piBalancePoValue || 0,
+    piBalanceDiQty: res?.kpis?.piBalanceDiQty || 0,
+    piBalanceInwardQty: res?.kpis?.piBalanceInwardQty || 0,
+    piVsClientSupplyValue: res?.kpis?.piVsClientSupplyValue || 0,
+    contractorBilledValue: res?.kpis?.contractorBilledValue || 0,
+    contractorPendingValue: res?.kpis?.contractorPendingValue || 0,
+    woBalanceContractorValue: res?.kpis?.woBalanceContractorValue || 0,
+    jmcBalanceContractorQty: res?.kpis?.jmcBalanceContractorQty || 0,
+    contractorVsClientErectionValue: res?.kpis?.contractorVsClientErectionValue || 0,
+    supplyBilledValue: res?.kpis?.supplyBilledValue || 0,
+    supplyPendingValue: res?.kpis?.supplyPendingValue || 0,
+    erectionBilledValue: res?.kpis?.erectionBilledValue || 0,
+    erectionPendingValue: res?.kpis?.erectionPendingValue || 0,
+    poTotalQty: res?.kpis?.poTotalQty || 0,
+    woTotalQty: res?.kpis?.woTotalQty || 0,
+    demandedTotalQty: res?.kpis?.demandedTotalQty || 0,
+    totalLoaValue: res?.kpis?.totalLoaValue || 0,
+    balToOrderLoaQty: res?.kpis?.balToOrderLoaQty || 0,
+    balToOrderBomQty: res?.kpis?.balToOrderBomQty || 0,
+    balPoToDiQty: res?.kpis?.balPoToDiQty || 0,
+    balPoToPiQty: res?.kpis?.balPoToPiQty || 0,
+    balPoToPiValue: res?.kpis?.balPoToPiValue || 0,
+    balPiToInwardQty: res?.kpis?.balPiToInwardQty || 0,
+    balScopeToAwardQty: res?.kpis?.balScopeToAwardQty || 0,
+    balWoToDemandQty: res?.kpis?.balWoToDemandQty || 0,
+    pendingStoreIssueQty: res?.kpis?.pendingStoreIssueQty || 0,
+    inTransitTransferQty: res?.kpis?.inTransitTransferQty || 0,
+    contractorStockBalanceQty: res?.kpis?.contractorStockBalanceQty || 0,
+    contractorApprovedValue: res?.kpis?.contractorApprovedValue || 0,
+    totalClientBilledValue: res?.kpis?.totalClientBilledValue || 0,
+    totalClientPendingValue: res?.kpis?.totalClientPendingValue || 0,
+    totalClientApprovedValue: res?.kpis?.totalClientApprovedValue || 0,
+    balLoaToClientValue: res?.kpis?.balLoaToClientValue || 0,
+    extendedBalanceCircles: res?.kpis?.extendedBalanceCircles || [],
     workflow: res?.workflow || {}
   });
 
@@ -561,12 +611,12 @@ export default function OperationsHub() {
         const dbItems = res.data.data.items.map((d: any) => {
           const activityLabel = d.activity ? String(d.activity).trim() : 'Uncategorized';
           return [
-            d.itemName || 'Unknown', 
-            activityLabel, 
-            d.package || 'Unknown', 
-            d.circle || 'Unknown', 
-            d.unit || 'Nos', 
-            d.rate || 0, 
+            d.itemName || 'Unknown',
+            activityLabel,
+            d.package || 'Unknown',
+            d.circle || 'Unknown',
+            d.unit || 'Nos',
+            d.rate || 0,
             0, // loa is calculated in build()
             0, // bom is calculated in build()
             d.tempCode || '',
@@ -597,7 +647,7 @@ export default function OperationsHub() {
       if (f.circle !== 'All') filters.circle = f.circle;
       if (f.circle === 'Solan' && f.subCircle !== 'All') filters.subCircle = f.subCircle;
       if (f.pkg !== 'All') filters.package = f.pkg;
-      
+
       const res: any = await fetchCeoDashboardData(filters);
       setApiKpis(mapApiKpis(res));
     } catch (e) {
@@ -613,7 +663,7 @@ export default function OperationsHub() {
     if (f.circle !== 'All') filters.circle = f.circle;
     if (f.circle === 'Solan' && f.subCircle !== 'All') filters.subCircle = f.subCircle;
     if (f.pkg !== 'All') filters.package = f.pkg;
-    
+
     setKpiLoading(true);
     fetchCeoDashboardData(filters).then((res: any) => {
       if (!active) return;
@@ -621,14 +671,14 @@ export default function OperationsHub() {
     }).catch(console.error).finally(() => {
       if (active) setKpiLoading(false);
     });
-    
+
     return () => { active = false; };
   }, [f.circle, f.pkg, f.subCircle]);
-  
+
   const [sort, setSort] = useState({ id: 'sr', dir: 1 });
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
-  
+
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [view, setView] = useState<string | null>('overview');
   const [alert, setAlert] = useState<string | null>(null);
@@ -670,9 +720,9 @@ export default function OperationsHub() {
   const filteredItems = useMemo(() => {
     const nm = f.name.trim().toLowerCase();
     let res = items.filter(it =>
-      (f.circle === 'All' || (it.circle || '').toLowerCase() === f.circle.toLowerCase()) && 
+      (f.circle === 'All' || (it.circle || '').toLowerCase() === f.circle.toLowerCase()) &&
       (f.circle !== 'Solan' || f.subCircle === 'All' || it.subcircle === f.subCircle) &&
-      (f.pkg === 'All' || (it.pkg || '').replace(/\s*\(/g, '(') === f.pkg) && 
+      (f.pkg === 'All' || (it.pkg || '').replace(/\s*\(/g, '(') === f.pkg) &&
       (f.contractor === 'All' || (Array.isArray(it.contractors) && it.contractors.some((c: string) => c.toLowerCase() === f.contractor.toLowerCase()))) &&
       (f.code === 'All' || it.code === f.code) &&
       (!nm || it.name.toLowerCase().includes(nm)) &&
@@ -706,8 +756,8 @@ export default function OperationsHub() {
       if (!it.d[c.sp]) return null;
       if (c.sp === 'mis_c' && f.contractor !== 'All') {
         const cMap = it.contractorBreakdown || {};
-        const contIssued = cMap[f.contractor] !== undefined 
-          ? cMap[f.contractor] 
+        const contIssued = cMap[f.contractor] !== undefined
+          ? cMap[f.contractor]
           : (Object.entries(cMap).find(([k]) => k.toLowerCase() === f.contractor.toLowerCase())?.[1] as number || it.d.mis_c.issued || 0);
 
         if (c.k === 'issued') return contIssued;
@@ -736,7 +786,7 @@ export default function OperationsHub() {
     if (!c.isSticky) return undefined;
     const colIndex = STATIC.findIndex(x => x.id === c.id);
     if (colIndex <= 0) return 0;
-    
+
     let offset = 0;
     for (let i = 0; i < colIndex; i++) {
       const col = STATIC[i];
@@ -1015,7 +1065,7 @@ export default function OperationsHub() {
   const total = viewType === 'item' ? sortedRows.length : (groupedRows?.length || 0);
   const pages = Math.max(1, Math.ceil(total / size));
   const currentPage = Math.min(page, pages);
-  const slice = viewType === 'item' 
+  const slice = viewType === 'item'
     ? sortedRows.slice((currentPage - 1) * size, currentPage * size)
     : (groupedRows || []).slice((currentPage - 1) * size, currentPage * size);
 
@@ -1090,7 +1140,7 @@ export default function OperationsHub() {
       const grnQty = it.d?.receipt?.qty || it.d?.inward?.qty || 0;
       const stock = it.stock || 0;
       const issued = it.d?.min?.qty || 0;
-      
+
       const supplyBilled = (it.d?.mis_b_c_s?.ra60Qty || 0) + (it.d?.mis_b_c_s?.ra30Qty || 0) + (it.d?.mis_b_c_s?.ra10Qty || 0);
       const erectionBilled = (it.d?.mis_b_c_e?.er90Qty || 0) + (it.d?.mis_b_c_e?.er10Qty || 0);
       const billedQty = (supplyBilled + erectionBilled) || (it.d?.cbill?.amt ? Math.round(it.d.cbill.amt / (rate || 1)) : 0);
@@ -1274,10 +1324,10 @@ export default function OperationsHub() {
   };
 
   const low = filteredItems.filter(i => health(i) === 'crit').length;
-  
+
   const woItems = filteredItems.filter(i => i.d.wo);
   const avg = woItems.length ? Math.round(woItems.reduce((a, i) => a + (i.loa ? (i.d.wo.qty / i.loa) * 100 : 0), 0) / woItems.length) : 0;
-  
+
   useEffect(() => { applyView('overview'); }, []);
 
   // UI Helpers
@@ -1323,15 +1373,15 @@ export default function OperationsHub() {
     const isSelected = selectedIds.has(it.uid || it.code);
     const isEven = idx % 2 === 0;
     const isCompact = density === 'compact';
-    
+
     // SAP Classic Zebra striping
-    const rowBg = isSelected 
-      ? 'bg-[#e0edfd] font-medium' 
-      : isSub 
-        ? (isEven ? 'bg-slate-50' : 'bg-slate-100/70') 
+    const rowBg = isSelected
+      ? 'bg-[#e0edfd] font-medium'
+      : isSub
+        ? (isEven ? 'bg-slate-50' : 'bg-slate-100/70')
         : (isEven ? 'bg-white' : 'bg-[#f8fafc]');
-    const hoverBg = isSelected 
-      ? 'group-hover:bg-[#d0e4fc]' 
+    const hoverBg = isSelected
+      ? 'group-hover:bg-[#d0e4fc]'
       : 'group-hover:bg-[#eaf2fc]';
 
     return (
@@ -1341,13 +1391,13 @@ export default function OperationsHub() {
           const isNull = v === null || v === undefined;
           const isCompact = density === 'compact';
           const align = (c.type === 'money' || c.type === 'qty' || c.type === 'stock' || c.type === 'pct') ? 'text-right tabular-nums' : '';
-          
+
           let content: React.ReactNode = <span className="text-slate-300 font-mono">—</span>;
-          
+
           if (c.type === 'checkbox') {
             content = (
               <div className="flex items-center justify-center w-full h-full">
-                <input 
+                <input
                   type="checkbox"
                   aria-label={`Select item ${it.name}`}
                   className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
@@ -1378,7 +1428,7 @@ export default function OperationsHub() {
               content = (
                 <div className="flex items-center justify-end gap-1.5 font-mono">
                   <div className="w-12 h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full" style={{width: `${Math.min(100, Math.max(0, v))}%`}} />
+                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(100, Math.max(0, v))}%` }} />
                   </div>
                   <span className="font-bold text-slate-700 w-7 text-right text-[11px]">{v}%</span>
                 </div>
@@ -1387,7 +1437,7 @@ export default function OperationsHub() {
               content = <span className="font-mono text-slate-600 text-[11px]">{fdate(v)}</span>;
             } else if (c.type === 'tcode') {
               content = (
-                <span 
+                <span
                   onClick={() => setSelectedItem(it)}
                   className="px-1.5 py-0.5 rounded border border-slate-300 bg-slate-100 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 text-slate-800 font-mono text-[11px] font-semibold cursor-pointer transition-colors shadow-2xs"
                   title="Click to view 360° Item Lifecycle"
@@ -1431,8 +1481,8 @@ export default function OperationsHub() {
               );
             } else if (c.type === 'name') {
               content = (
-                <div 
-                  className="cursor-pointer group/name flex items-center justify-between gap-2" 
+                <div
+                  className="cursor-pointer group/name flex items-center justify-between gap-2"
                   onClick={() => setSelectedItem(it)}
                   title="Click to view 360° Item Lifecycle"
                 >
@@ -1467,13 +1517,13 @@ export default function OperationsHub() {
                 const remaining = rawList.length - 1;
                 content = (
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span 
-                      className="font-semibold text-slate-800 text-[11px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 shadow-2xs truncate max-w-[130px] inline-block shrink-0" 
+                    <span
+                      className="font-semibold text-slate-800 text-[11px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 shadow-2xs truncate max-w-[130px] inline-block shrink-0"
                       title={rawList[0]}
                     >
                       {rawList[0]}
                     </span>
-                    <button 
+                    <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); toggleContractorRow(rowKey); }}
                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 transition-all cursor-pointer shadow-2xs shrink-0 active:scale-95"
@@ -1490,8 +1540,8 @@ export default function OperationsHub() {
                     {rawList.map((cName: string, cIdx: number) => {
                       const cQty = it.contractorBreakdown?.[cName];
                       return (
-                        <span 
-                          key={cIdx} 
+                        <span
+                          key={cIdx}
                           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-white text-slate-800 border border-slate-300 shadow-2xs hover:border-blue-400 transition-colors"
                           title={cQty !== undefined ? `${cName}: ${inr(cQty)} issued` : cName}
                         >
@@ -1505,7 +1555,7 @@ export default function OperationsHub() {
                         </span>
                       );
                     })}
-                    <button 
+                    <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); toggleContractorRow(rowKey); }}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 border border-slate-400 transition-all cursor-pointer shadow-2xs shrink-0 active:scale-95"
@@ -1536,13 +1586,13 @@ export default function OperationsHub() {
                 const remaining = rawList.length - 1;
                 content = (
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span 
-                      className="font-semibold text-slate-800 text-[11px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 shadow-2xs truncate max-w-[130px] inline-block shrink-0" 
+                    <span
+                      className="font-semibold text-slate-800 text-[11px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 shadow-2xs truncate max-w-[130px] inline-block shrink-0"
                       title={rawList[0]}
                     >
                       {rawList[0]}
                     </span>
-                    <button 
+                    <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); toggleVendorRow(rowKey); }}
                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 transition-all cursor-pointer shadow-2xs shrink-0 active:scale-95"
@@ -1557,8 +1607,8 @@ export default function OperationsHub() {
                 content = (
                   <div className="flex flex-wrap items-center gap-1.5 py-1">
                     {rawList.map((vName: string, vIdx: number) => (
-                      <span 
-                        key={vIdx} 
+                      <span
+                        key={vIdx}
                         className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-white text-slate-800 border border-slate-300 shadow-2xs hover:border-rose-400 transition-colors"
                         title={vName}
                       >
@@ -1566,7 +1616,7 @@ export default function OperationsHub() {
                         <span>{vName}</span>
                       </span>
                     ))}
-                    <button 
+                    <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); toggleVendorRow(rowKey); }}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 border border-slate-400 transition-all cursor-pointer shadow-2xs shrink-0 active:scale-95"
@@ -1585,10 +1635,10 @@ export default function OperationsHub() {
           const colW = getColWidth(c, isCompact);
           const stickyLeft = getStickyLeft(c);
 
-          const stickyBg = isSelected 
-            ? 'bg-[#e0edfd]' 
-            : isSub 
-              ? (isEven ? 'bg-slate-50' : 'bg-slate-100') 
+          const stickyBg = isSelected
+            ? 'bg-[#e0edfd]'
+            : isSub
+              ? (isEven ? 'bg-slate-50' : 'bg-slate-100')
               : (isEven ? 'bg-white' : 'bg-[#f8fafc]');
 
           const isContractorCol = c.id === 'mis_c.contractors';
@@ -1600,10 +1650,10 @@ export default function OperationsHub() {
           const isExpandedTextCol = isContractorExp || isVendorExp;
 
           return (
-            <td 
-              key={c.id} 
+            <td
+              key={c.id}
               className={`border-r border-slate-200 border-b border-slate-200 ${c.id === 'bom' ? 'border-r-2 border-slate-400' : ''} ${align} ${c.cls} ${rowBg} ${hoverBg} ${c.isSticky ? `${stickyBg} group-hover:bg-[#eaf2fc]` : ''}`}
-              style={{ 
+              style={{
                 width: isExpandedTextCol ? Math.max(colW || 260, 320) : colW,
                 minWidth: colW,
                 maxWidth: isExpandedTextCol ? undefined : colW,
@@ -1624,11 +1674,11 @@ export default function OperationsHub() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-12 font-sans">
       <div className="max-w-[1400px] mx-auto p-4 md:p-6 space-y-6">
-        
+
         {/* Overall Summary Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-2">
           <div className="flex items-center gap-3">
-            <button 
+            <button
               onClick={() => setShowSummary(!showSummary)}
               className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
               title={showSummary ? 'Hide Overall Summary' : 'Show Overall Summary'}
@@ -1659,1819 +1709,2096 @@ export default function OperationsHub() {
 
         {showSummary && (
           <>
-          {/* KPIs */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {kpiLoading ? (
-            Array(5).fill(0).map((_, i) => (
-              <div key={`sk-${i}`} className="h-[142px] bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col justify-between">
-                <div>
-                  <div className="h-3 w-28 bg-slate-200 animate-pulse rounded mb-4"></div>
-                  <div className="flex items-baseline gap-2 mb-4">
-                    <div className="h-8 w-20 bg-slate-200 animate-pulse rounded"></div>
-                    <div className="h-4 w-16 bg-slate-200 animate-pulse rounded"></div>
-                  </div>
-                </div>
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <div className="h-4 w-20 bg-slate-200 animate-pulse rounded-full"></div>
-                  <div className="h-4 w-12 bg-slate-200 animate-pulse rounded"></div>
-                </div>
-              </div>
-            ))
-          ) : [
-            { 
-              t: 'Total Purchase Invoices', 
-              v: (f.circle !== 'All' && grandTotals['pi.qty'] !== undefined ? sortedRows.filter(r => (r.d?.pi?.qty || 0) > 0).length : apiKpis.piCount).toLocaleString(), 
-              sub: 'Invoices', 
-              detailLabel: 'Total Invoiced Qty',
-              detailValue: `${inr(f.circle !== 'All' && grandTotals['pi.qty'] !== undefined ? grandTotals['pi.qty'] : apiKpis.qty)} units`,
-              tag: `${inr(f.circle !== 'All' && grandTotals['pi.qty'] !== undefined ? grandTotals['pi.qty'] : apiKpis.qty)} Qty`, 
-              color: 'text-indigo-700 bg-indigo-50', 
-              ex: 'pi' 
-            },
-            { 
-              t: 'Available Stock', 
-              v: inr(f.circle !== 'All' && grandTotals['item.stock'] !== undefined ? grandTotals['item.stock'] : apiKpis.availableStock), 
-              sub: 'units in store', 
-              detailLabel: 'Total Inward',
-              detailValue: `${inr(f.circle !== 'All' && grandTotals['inward.qty'] !== undefined ? grandTotals['inward.qty'] : apiKpis.totalInwardQty)} units`,
-              tag: low ? `${low} Low stock` : 'Healthy', 
-              color: low ? 'text-red-700 bg-red-50' : 'text-emerald-700 bg-emerald-50', 
-              ex: 'item' 
-            },
-            { 
-              t: 'Active Work Orders', 
-              v: apiKpis.woCount.toLocaleString(), 
-              sub: 'WOs active', 
-              detailLabel: 'Target Value',
-              detailValue: (f.circle !== 'All' && grandTotals['wo.val']) ? `₹${cr(grandTotals['wo.val'])} Cr` : `₹${cr(apiKpis.totalWoValue)} Cr`,
-              tag: `${avg}% avg progress`, 
-              color: 'text-blue-700 bg-blue-50', 
-              ex: 'wo' 
-            },
-            { 
-              t: 'Total RA Billing', 
-              v: (f.circle !== 'All' && grandTotals['cbill.amt']) ? `₹${cr(grandTotals['cbill.amt'])} Cr` : `₹${cr(apiKpis.supplyBilled + apiKpis.erectionBilled + apiKpis.retentionBilled)} Cr`, 
-              sub: 'Billed Value', 
-              detailLabel: 'Supply + Erection',
-              detailValue: `₹${cr(apiKpis.supplyBilled)} + ₹${cr(apiKpis.erectionBilled)} Cr`,
-              tag: `${apiKpis.totalBillingCount || (apiKpis.supplyCount + apiKpis.erectionCount)} Bills`, 
-              color: 'text-purple-700 bg-purple-50', 
-              ex: 'cbill' 
-            },
-            { 
-              t: 'Pending Approvals', 
-              v: apiKpis.poPending.toLocaleString(), 
-              sub: 'Pending actions', 
-              detailLabel: 'Cleared POs',
-              detailValue: `${apiKpis.poCleared.toLocaleString()} cleared`,
-              tag: apiKpis.poPending ? 'Urgent action' : 'All clear', 
-              color: apiKpis.poPending ? 'text-amber-700 bg-amber-50' : 'text-emerald-700 bg-emerald-50', 
-              ex: 'po' 
-            },
-          ].map((k, i) => (
-            <div key={i} className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm flex flex-col justify-between hover:border-slate-300 transition-all">
-              <div>
-                <div className="text-[11px] font-bold tracking-widest text-slate-400 uppercase mb-2">{k.t}</div>
-                <div className="flex items-baseline gap-2 flex-wrap mb-2">
-                  <span className="text-2xl font-extrabold text-slate-800 tabular-nums leading-none tracking-tight">{k.v}</span>
-                  <span className="text-xs text-slate-500 font-medium">{k.sub}</span>
-                </div>
-                {k.detailLabel && (
-                  <div className="text-[11px] font-medium text-slate-500 flex items-center justify-between bg-slate-50 px-2 py-1 rounded border border-slate-100 mb-3">
-                    <span className="text-slate-400">{k.detailLabel}:</span>
-                    <strong className="text-indigo-900 font-bold">{k.detailValue}</strong>
-                  </div>
-                )}
-              </div>
-              <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${k.color}`}>{k.tag}</span>
-                <button onClick={() => { setMode('single'); setSel(new Set([k.ex])); setView(null); }} className="text-xs font-semibold text-slate-400 hover:text-slate-700 flex items-center gap-1">Explore <ArrowUpRight className="w-3 h-3"/></button>
-              </div>
-            </div>
-          ))}
-        </section>
-
-        {/* Stock Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <Info className="w-3.5 h-3.5" /> Physical Stock Math Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex items-center gap-2">
-              <span className="font-medium text-slate-400">Total Invoiced:</span>
-              <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">{inr(apiKpis.qty)} units</span>
-            </div>
-          </div>
-          <div className="flex flex-col md:flex-row items-center gap-4 text-center md:text-left justify-between bg-slate-50 p-4 rounded-lg border border-slate-100">
-            <div className="flex-1">
-              <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">Total Inward</div>
-              {kpiLoading ? <div className="h-6 w-16 bg-slate-200 animate-pulse rounded mx-auto md:mx-0"></div> : <div className="text-lg font-extrabold text-slate-800">{inr(f.circle !== 'All' && grandTotals['inward.qty'] !== undefined ? grandTotals['inward.qty'] : apiKpis.totalInwardQty)}</div>}
-            </div>
-            <div className="text-slate-300 font-bold text-xl">+</div>
-            <div className="flex-1">
-              <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">Transfer IN</div>
-              {kpiLoading ? <div className="h-6 w-16 bg-slate-200 animate-pulse rounded mx-auto md:mx-0"></div> : <div className="text-lg font-extrabold text-slate-800">{inr(apiKpis.totalTransferInQty)}</div>}
-            </div>
-            <div className="text-slate-300 font-bold text-xl">-</div>
-            <div className="flex-1">
-              <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">Transfer OUT</div>
-              {kpiLoading ? <div className="h-6 w-16 bg-slate-200 animate-pulse rounded mx-auto md:mx-0"></div> : <div className="text-lg font-extrabold text-slate-800">{inr(apiKpis.totalTransferOutQty)}</div>}
-            </div>
-            <div className="text-slate-300 font-bold text-xl">-</div>
-            <div className="flex-1">
-              <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">MIN (Issued)</div>
-              {kpiLoading ? <div className="h-6 w-16 bg-slate-200 animate-pulse rounded mx-auto md:mx-0"></div> : <div className="text-lg font-extrabold text-slate-800">{inr(f.circle !== 'All' && grandTotals['min.qty'] !== undefined ? grandTotals['min.qty'] : apiKpis.materialIssued)}</div>}
-            </div>
-            <div className="text-slate-300 font-bold text-xl">=</div>
-            <div className="flex-1 bg-emerald-50 rounded p-3 border border-emerald-100 shadow-sm">
-              <div className="text-[10px] uppercase font-bold text-emerald-600 mb-1">Physical Stock</div>
-              {kpiLoading ? <div className="h-7 w-20 bg-emerald-200/60 animate-pulse rounded mx-auto md:mx-0"></div> : <div className="text-xl font-extrabold text-emerald-700">{inr(f.circle !== 'All' && grandTotals['item.stock'] !== undefined ? grandTotals['item.stock'] : apiKpis.availableStock)}</div>}
-            </div>
-          </div>
-          {((apiKpis.inTransitQty !== undefined ? apiKpis.inTransitQty : (apiKpis.totalTransferOutQty - apiKpis.totalTransferInQty)) > 0) && (
-            <div className="mt-3 bg-amber-50/50 p-3 rounded-lg border border-amber-100/50 w-full text-left">
-              <p className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-                <span className="text-amber-700 font-bold">{inr(apiKpis.inTransitQty !== undefined ? apiKpis.inTransitQty : (apiKpis.totalTransferOutQty - apiKpis.totalTransferInQty))} units</span> are currently "In Transit" between stores and are not counted in the physical warehouse stock.
-              </p>
-              {apiKpis.transitDetails && apiKpis.transitDetails.length > 0 && (
-                <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
-                  {apiKpis.transitDetails.map((t: any, idx: number) => (
-                    <div key={idx} className="text-[10px] text-slate-600 bg-white border border-amber-100/60 rounded px-2.5 py-1.5 flex justify-between items-center shadow-sm">
-                      <span className="font-medium truncate mr-2" title={`${t.from} → ${t.to}`}>
-                        {t.from} <span className="text-amber-400 mx-1">→</span> {t.to}
-                      </span>
-                      <span className="font-bold text-amber-700 whitespace-nowrap">{inr(t.qty)}</span>
+            {/* KPIs */}
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              {kpiLoading ? (
+                Array(5).fill(0).map((_, i) => (
+                  <div key={`sk-${i}`} className="h-[142px] bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col justify-between">
+                    <div>
+                      <div className="h-3 w-28 bg-slate-200 animate-pulse rounded mb-4"></div>
+                      <div className="flex items-baseline gap-2 mb-4">
+                        <div className="h-8 w-20 bg-slate-200 animate-pulse rounded"></div>
+                        <div className="h-4 w-16 bg-slate-200 animate-pulse rounded"></div>
+                      </div>
                     </div>
-                  ))}
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <div className="h-4 w-20 bg-slate-200 animate-pulse rounded-full"></div>
+                      <div className="h-4 w-12 bg-slate-200 animate-pulse rounded"></div>
+                    </div>
+                  </div>
+                ))
+              ) : [
+                {
+                  t: 'Total Purchase Invoices',
+                  v: (f.circle !== 'All' && grandTotals['pi.qty'] !== undefined ? sortedRows.filter(r => (r.d?.pi?.qty || 0) > 0).length : apiKpis.piCount).toLocaleString(),
+                  sub: 'Invoices',
+                  detailLabel: 'Total Invoiced Qty',
+                  detailValue: `${inr(f.circle !== 'All' && grandTotals['pi.qty'] !== undefined ? grandTotals['pi.qty'] : apiKpis.qty)} units`,
+                  tag: `${inr(f.circle !== 'All' && grandTotals['pi.qty'] !== undefined ? grandTotals['pi.qty'] : apiKpis.qty)} Qty`,
+                  color: 'text-indigo-700 bg-indigo-50',
+                  ex: 'pi'
+                },
+                {
+                  t: 'Available Stock',
+                  v: inr(f.circle !== 'All' && grandTotals['item.stock'] !== undefined ? grandTotals['item.stock'] : apiKpis.availableStock),
+                  sub: 'units in store',
+                  detailLabel: 'Total Inward',
+                  detailValue: `${inr(f.circle !== 'All' && grandTotals['inward.qty'] !== undefined ? grandTotals['inward.qty'] : apiKpis.totalInwardQty)} units`,
+                  tag: low ? `${low} Low stock` : 'Healthy',
+                  color: low ? 'text-red-700 bg-red-50' : 'text-emerald-700 bg-emerald-50',
+                  ex: 'item'
+                },
+                {
+                  t: 'Active Work Orders',
+                  v: apiKpis.woCount.toLocaleString(),
+                  sub: 'WOs active',
+                  detailLabel: 'Target Value',
+                  detailValue: (f.circle !== 'All' && grandTotals['wo.val']) ? `₹${cr(grandTotals['wo.val'])} Cr` : `₹${cr(apiKpis.totalWoValue)} Cr`,
+                  tag: `${avg}% avg progress`,
+                  color: 'text-blue-700 bg-blue-50',
+                  ex: 'wo'
+                },
+                {
+                  t: 'Total RA Billing',
+                  v: (f.circle !== 'All' && grandTotals['cbill.amt']) ? `₹${cr(grandTotals['cbill.amt'])} Cr` : `₹${cr(apiKpis.supplyBilled + apiKpis.erectionBilled + apiKpis.retentionBilled)} Cr`,
+                  sub: 'Billed Value',
+                  detailLabel: 'Supply + Erection',
+                  detailValue: `₹${cr(apiKpis.supplyBilled)} + ₹${cr(apiKpis.erectionBilled)} Cr`,
+                  tag: `${apiKpis.totalBillingCount || (apiKpis.supplyCount + apiKpis.erectionCount)} Bills`,
+                  color: 'text-purple-700 bg-purple-50',
+                  ex: 'cbill'
+                },
+                {
+                  t: 'Pending Approvals',
+                  v: apiKpis.poPending.toLocaleString(),
+                  sub: 'Pending actions',
+                  detailLabel: 'Cleared POs',
+                  detailValue: `${apiKpis.poCleared.toLocaleString()} cleared`,
+                  tag: apiKpis.poPending ? 'Urgent action' : 'All clear',
+                  color: apiKpis.poPending ? 'text-amber-700 bg-amber-50' : 'text-emerald-700 bg-emerald-50',
+                  ex: 'po'
+                },
+              ].map((k, i) => (
+                <div key={i} className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm flex flex-col justify-between hover:border-slate-300 transition-all">
+                  <div>
+                    <div className="text-[11px] font-bold tracking-widest text-slate-400 uppercase mb-2">{k.t}</div>
+                    <div className="flex items-baseline gap-2 flex-wrap mb-2">
+                      <span className="text-2xl font-extrabold text-slate-800 tabular-nums leading-none tracking-tight">{k.v}</span>
+                      <span className="text-xs text-slate-500 font-medium">{k.sub}</span>
+                    </div>
+                    {k.detailLabel && (
+                      <div className="text-[11px] font-medium text-slate-500 flex items-center justify-between bg-slate-50 px-2 py-1 rounded border border-slate-100 mb-3">
+                        <span className="text-slate-400">{k.detailLabel}:</span>
+                        <strong className="text-indigo-900 font-bold">{k.detailValue}</strong>
+                      </div>
+                    )}
+                  </div>
+                  <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${k.color}`}>{k.tag}</span>
+                    <button onClick={() => { setMode('single'); setSel(new Set([k.ex])); setView(null); }} className="text-xs font-semibold text-slate-400 hover:text-slate-700 flex items-center gap-1">Explore <ArrowUpRight className="w-3 h-3" /></button>
+                  </div>
+                </div>
+              ))}
+            </section>
+
+            {/* Stock Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <Info className="w-3.5 h-3.5" /> Physical Stock Math Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex items-center gap-2">
+                  <span className="font-medium text-slate-400">Total Invoiced:</span>
+                  <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">{inr(apiKpis.qty)} units</span>
+                </div>
+              </div>
+              <div className="flex flex-col md:flex-row items-center gap-4 text-center md:text-left justify-between bg-slate-50 p-4 rounded-lg border border-slate-100">
+                <div className="flex-1">
+                  <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">Total Inward</div>
+                  {kpiLoading ? <div className="h-6 w-16 bg-slate-200 animate-pulse rounded mx-auto md:mx-0"></div> : <div className="text-lg font-extrabold text-slate-800">{inr(f.circle !== 'All' && grandTotals['inward.qty'] !== undefined ? grandTotals['inward.qty'] : apiKpis.totalInwardQty)}</div>}
+                </div>
+                <div className="text-slate-300 font-bold text-xl">+</div>
+                <div className="flex-1">
+                  <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">Transfer IN</div>
+                  {kpiLoading ? <div className="h-6 w-16 bg-slate-200 animate-pulse rounded mx-auto md:mx-0"></div> : <div className="text-lg font-extrabold text-slate-800">{inr(apiKpis.totalTransferInQty)}</div>}
+                </div>
+                <div className="text-slate-300 font-bold text-xl">-</div>
+                <div className="flex-1">
+                  <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">Transfer OUT</div>
+                  {kpiLoading ? <div className="h-6 w-16 bg-slate-200 animate-pulse rounded mx-auto md:mx-0"></div> : <div className="text-lg font-extrabold text-slate-800">{inr(apiKpis.totalTransferOutQty)}</div>}
+                </div>
+                <div className="text-slate-300 font-bold text-xl">-</div>
+                <div className="flex-1">
+                  <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">MIN (Issued)</div>
+                  {kpiLoading ? <div className="h-6 w-16 bg-slate-200 animate-pulse rounded mx-auto md:mx-0"></div> : <div className="text-lg font-extrabold text-slate-800">{inr(f.circle !== 'All' && grandTotals['min.qty'] !== undefined ? grandTotals['min.qty'] : apiKpis.materialIssued)}</div>}
+                </div>
+                <div className="text-slate-300 font-bold text-xl">=</div>
+                <div className="flex-1 bg-emerald-50 rounded p-3 border border-emerald-100 shadow-sm">
+                  <div className="text-[10px] uppercase font-bold text-emerald-600 mb-1">Physical Stock</div>
+                  {kpiLoading ? <div className="h-7 w-20 bg-emerald-200/60 animate-pulse rounded mx-auto md:mx-0"></div> : <div className="text-xl font-extrabold text-emerald-700">{inr(f.circle !== 'All' && grandTotals['item.stock'] !== undefined ? grandTotals['item.stock'] : apiKpis.availableStock)}</div>}
+                </div>
+              </div>
+              {((apiKpis.inTransitQty !== undefined ? apiKpis.inTransitQty : (apiKpis.totalTransferOutQty - apiKpis.totalTransferInQty)) > 0) && (
+                <div className="mt-3 bg-amber-50/50 p-3 rounded-lg border border-amber-100/50 w-full text-left">
+                  <p className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                    <span className="text-amber-700 font-bold">{inr(apiKpis.inTransitQty !== undefined ? apiKpis.inTransitQty : (apiKpis.totalTransferOutQty - apiKpis.totalTransferInQty))} units</span> are currently "In Transit" between stores and are not counted in the physical warehouse stock.
+                  </p>
+                  {apiKpis.transitDetails && apiKpis.transitDetails.length > 0 && (
+                    <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                      {apiKpis.transitDetails.map((t: any, idx: number) => (
+                        <div key={idx} className="text-[10px] text-slate-600 bg-white border border-amber-100/60 rounded px-2.5 py-1.5 flex justify-between items-center shadow-sm">
+                          <span className="font-medium truncate mr-2" title={`${t.from} → ${t.to}`}>
+                            {t.from} <span className="text-amber-400 mx-1">→</span> {t.to}
+                          </span>
+                          <span className="font-bold text-amber-700 whitespace-nowrap">{inr(t.qty)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
-          )}
-        </section>
+            </section>
 
-        {/* RA Billing Breakdown (SAP / Enterprise Grade) */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-purple-600" /> RA Billing Math & Audit Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex items-center gap-2">
-              <span className="font-medium text-slate-400">Total Billed Portfolio:</span>
-              <span className="font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-100">
-                ₹{cr(apiKpis.supplyBilled + apiKpis.erectionBilled + apiKpis.retentionBilled)} Cr ({apiKpis.totalBillingCount || (apiKpis.supplyCount + apiKpis.erectionCount)} Bills)
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            {/* Supply 60% */}
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>Supply (60%)</span>
-                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply60Count} Bills</span>
+            {/* RA Billing Breakdown (SAP / Enterprise Grade) */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-purple-600" /> RA Billing Math & Audit Breakdown
                 </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">₹{cr(apiKpis.supply60Billed)} Cr</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate" title={`Base: ₹${cr(apiKpis.supply60BaseAmount)} + GST: ₹${cr(apiKpis.supply60GstAmount)}`}>
-                      Base: ₹{cr(apiKpis.supply60BaseAmount)} + GST: ₹{cr(apiKpis.supply60GstAmount)}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Supply 30% */}
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
-                  <span>+ Supply (30%)</span>
-                  <span className="text-[9px] bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply30Count} Bills</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">₹{cr(apiKpis.supply30Billed)} Cr</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate" title={`Base: ₹${cr(apiKpis.supply30BaseAmount)} + GST: ₹${cr(apiKpis.supply30GstAmount)}`}>
-                      Base: ₹{cr(apiKpis.supply30BaseAmount)} + GST: ₹{cr(apiKpis.supply30GstAmount)}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Erection 90% */}
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-amber-700 mb-1 flex items-center justify-between">
-                  <span>+ Erection (90%)</span>
-                  <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.erection90Count} Bills</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">₹{cr(apiKpis.erection90Billed)} Cr</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate" title={`Base: ₹${cr(apiKpis.erection90BaseAmount)} + GST: ₹${cr(apiKpis.erection90GstAmount)}`}>
-                      Base: ₹{cr(apiKpis.erection90BaseAmount)} + GST: ₹{cr(apiKpis.erection90GstAmount)}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Contractor Bills */}
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
-                  <span>+ Contractor Bills</span>
-                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.contractorCount} Bills</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">₹{cr(apiKpis.contractorBilled)} Cr</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate" title={`Base: ₹${cr(apiKpis.contractorBaseAmount)} + GST: ₹${cr(apiKpis.contractorGstAmount)}`}>
-                      Base: ₹{cr(apiKpis.contractorBaseAmount)} + GST: ₹{cr(apiKpis.contractorGstAmount)}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Retention / Handover 10% */}
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>+ Retention (10%)</span>
-                  <span className="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.2 rounded font-semibold">Pending</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">₹{cr(apiKpis.retentionBilled)} Cr</div>
-                    <div className="text-[10px] text-slate-400 font-medium mt-0.5">Milestone Pending</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Total RA Billed */}
-            <div className="bg-purple-50 p-3 rounded-lg border border-purple-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-purple-700 mb-1 flex items-center justify-between">
-                  <span>= Total RA Billed</span>
-                  <span className="text-[9px] bg-purple-200/80 text-purple-900 px-1.5 py-0.2 rounded font-bold">
-                    {apiKpis.totalBillingCount || (apiKpis.supplyCount + apiKpis.erectionCount)} Total
+                <div className="text-xs text-slate-500 flex items-center gap-2">
+                  <span className="font-medium text-slate-400">Total Billed Portfolio:</span>
+                  <span className="font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-100">
+                    ₹{cr(apiKpis.supplyBilled + apiKpis.erectionBilled + apiKpis.retentionBilled)} Cr ({apiKpis.totalBillingCount || (apiKpis.supplyCount + apiKpis.erectionCount)} Bills)
                   </span>
                 </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-24 bg-purple-200/60 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-purple-800">
-                      ₹{cr(apiKpis.supplyBilled + apiKpis.erectionBilled + apiKpis.retentionBilled)} Cr
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                {/* Supply 60% */}
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>Supply (60%)</span>
+                      <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply60Count} Bills</span>
                     </div>
-                    <div className="text-[10px] text-purple-600 font-semibold mt-0.5">Certified / Booked</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Circle-wise Reconciliation Cards */}
-          {apiKpis.billingCircles && apiKpis.billingCircles.length > 0 && (
-            <div className="mt-3 bg-purple-50/40 p-3 rounded-lg border border-purple-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-purple-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-purple-600" />
-                  Circle-Wise RA Billing Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  All circles verified against Client Bills (60% & 30%) and Contractor Invoices (Erection 90% & Contractor Bills)
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.billingCircles.map((c: any, idx: number) => {
-                  const grandTotalAll = apiKpis.supplyBilled + apiKpis.erectionBilled + apiKpis.retentionBilled;
-                  const pct = grandTotalAll > 0 ? ((c.totalAmount / grandTotalAll) * 100).toFixed(1) : '0.0';
-                  return (
-                    <div key={idx} className="bg-white border border-purple-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">{pct}%</span>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">₹{cr(apiKpis.supply60Billed)} Cr</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate" title={`Base: ₹${cr(apiKpis.supply60BaseAmount)} + GST: ₹${cr(apiKpis.supply60GstAmount)}`}>
+                          Base: ₹{cr(apiKpis.supply60BaseAmount)} + GST: ₹{cr(apiKpis.supply60GstAmount)}
                         </div>
-                        <div className="space-y-1 text-[11px]">
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Supply (60%):</span>
-                            <span className="font-semibold text-slate-700">₹{cr(c.supply60Amount || 0)} Cr <span className="text-[9px] text-slate-400">({c.supply60Count || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Supply (30%):</span>
-                            <span className="font-semibold text-slate-700">₹{cr(c.supply30Amount || 0)} Cr <span className="text-[9px] text-slate-400">({c.supply30Count || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Erection (90%):</span>
-                            <span className="font-semibold text-slate-700">₹{cr(c.erection90Amount || 0)} Cr <span className="text-[9px] text-slate-400">({c.erection90Count || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Contractor Bill:</span>
-                            <span className="font-semibold text-slate-700">₹{cr(c.contractorAmount || 0)} Cr <span className="text-[9px] text-slate-400">({c.contractorCount || 0})</span></span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-2 pt-1.5 border-t border-purple-50 flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold text-purple-700">Total Billed:</span>
-                        <span className="text-xs font-extrabold text-purple-900">₹{cr(c.totalAmount)} Cr</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* DI Math & Audit Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-blue-600" /> DI Math & Audit Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-400">Balance DI:</span>
-              <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
-                vs LOA: {inr(apiKpis.diBalanceLoaQty)}
-              </span>
-              <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                vs BOM: {inr(apiKpis.diBalanceBomQty)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>LOA Qty</span>
-                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Target</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>BOM Qty</span>
-                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Design</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.bomTotalQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Surveyed BOM Qty</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
-                  <span>− Total DI Qty</span>
-                  <span className="text-[9px] bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diTotalQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Active: {apiKpis.diActiveCount} | Draft: {apiKpis.diDraftCount}</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-blue-50 p-3 rounded-lg border border-blue-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-blue-700 mb-1 flex items-center justify-between">
-                  <span>= Balance DI (LOA)</span>
-                  <span className="text-[9px] bg-blue-200/80 text-blue-900 px-1.5 py-0.2 rounded font-bold">LOA − DI</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-24 bg-blue-200/60 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-blue-800">{inr(apiKpis.diBalanceLoaQty)}</div>
-                    <div className="text-[10px] text-blue-600 font-semibold mt-0.5">LOA Qty − DI Qty</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-indigo-50 p-3 rounded-lg border border-indigo-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-indigo-700 mb-1 flex items-center justify-between">
-                  <span>= Balance DI (BOM)</span>
-                  <span className="text-[9px] bg-indigo-200/80 text-indigo-900 px-1.5 py-0.2 rounded font-bold">BOM − DI</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-24 bg-indigo-200/60 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-indigo-800">{inr(apiKpis.diBalanceBomQty)}</div>
-                    <div className="text-[10px] text-indigo-600 font-semibold mt-0.5">BOM Qty − DI Qty</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {apiKpis.diCircles && apiKpis.diCircles.length > 0 && (
-            <div className="mt-3 bg-blue-50/40 p-3 rounded-lg border border-blue-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-blue-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
-                  Circle-Wise DI Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against LOA Qty, BOM Qty, and Dispatch Instructions (by line-item circle)
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.diCircles.map((c: any, idx: number) => {
-                  const pct = apiKpis.diTotalQty > 0 ? ((c.diQty / apiKpis.diTotalQty) * 100).toFixed(1) : '0.0';
-                  return (
-                    <div key={idx} className="bg-white border border-blue-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">{pct}%</span>
-                        </div>
-                        <div className="space-y-1 text-[11px]">
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>LOA Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>BOM Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.bomQty || 0)}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Total DI Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.diQty || 0)} <span className="text-[9px] text-slate-400">({c.diCount || 0})</span></span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-2 pt-1.5 border-t border-blue-50 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-blue-700">Bal DI (LOA − DI):</span>
-                          <span className="text-xs font-extrabold text-blue-900">{inr(c.balanceDiLoaQty || 0)}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-indigo-700">Bal DI (BOM − DI):</span>
-                          <span className="text-xs font-extrabold text-indigo-900">{inr(c.balanceDiBomQty || 0)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* MHROV Math & Audit Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-teal-600" /> MHROV Math & Audit Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-400">Balance MHROV:</span>
-              <span className="font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-100">
-                DI − MHROV: {inr(apiKpis.mhrovBalanceDiQty)}
-              </span>
-              <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
-                Inward − MHROV: {inr(apiKpis.mhrovBalanceInwardQty)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>Total DI Qty</span>
-                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diTotalQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">All Dispatched Material</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>Store Inward Qty</span>
-                  <span className="text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovInwardCount} Inwards</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovInwardQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Received at Store</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
-                  <span>− MHROV Done Qty</span>
-                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovDoneCount} Done</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovDoneQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Pending Docs: {apiKpis.mhrovPendingCount} ({inr(apiKpis.mhrovPendingQty)})</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-teal-50 p-3 rounded-lg border border-teal-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-teal-700 mb-1 flex items-center justify-between">
-                  <span>= Balance (DI − MHROV)</span>
-                  <span className="text-[9px] bg-teal-200/80 text-teal-900 px-1.5 py-0.2 rounded font-bold">Total DI Pending</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-24 bg-teal-200/60 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-teal-800">{inr(apiKpis.mhrovBalanceDiQty)}</div>
-                    <div className="text-[10px] text-teal-600 font-semibold mt-0.5">Un-invoiced + Store Pending</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
-                  <span>= Balance (Inward − MHROV)</span>
-                  <span className="text-[9px] bg-emerald-200/80 text-emerald-900 px-1.5 py-0.2 rounded font-bold">Store Only</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-24 bg-emerald-200/60 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-emerald-800">{inr(apiKpis.mhrovBalanceInwardQty)}</div>
-                    <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">At Store Awaiting MHROV</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {apiKpis.mhrovCircles && apiKpis.mhrovCircles.length > 0 && (
-            <div className="mt-3 bg-teal-50/40 p-3 rounded-lg border border-teal-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-teal-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />
-                  Circle-Wise MHROV Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Tracks both Total DI Pending (DI − MHROV) and Store-Only Pending (Inward − MHROV)
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.mhrovCircles.map((c: any, idx: number) => {
-                  const pct = c.diQty > 0 ? ((c.mhrovDoneQty / c.diQty) * 100).toFixed(1) : '0.0';
-                  return (
-                    <div key={idx} className="bg-white border border-teal-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">{pct}% vs DI</span>
-                        </div>
-                        <div className="space-y-1 text-[11px]">
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Total DI Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.diQty || 0)} <span className="text-[9px] text-slate-400">({c.diCount || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Store Inward Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.inwardQty || 0)} <span className="text-[9px] text-slate-400">({c.inwardCount || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>MHROV Done Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.mhrovDoneQty || 0)} <span className="text-[9px] text-slate-400">({c.mhrovDoneCount || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Pending MHROV:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.mhrovPendingQty || 0)} <span className="text-[9px] text-slate-400">({c.mhrovPendingCount || 0})</span></span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-2 pt-1.5 border-t border-teal-50 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-teal-700">Bal (DI − MHROV):</span>
-                          <span className="text-xs font-extrabold text-teal-900">{inr(c.balanceMhrovDiQty || 0)}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-emerald-700">Bal (Inward − MHROV):</span>
-                          <span className="text-xs font-extrabold text-emerald-900">{inr(c.balanceMhrovInwardQty || 0)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Supply Bill Math & Audit Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-cyan-600" /> Supply Bill Math & Audit Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-400">Balance Supply Bill:</span>
-              <span className="font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-100">
-                MHROV − 60%: {inr(apiKpis.supplyBalanceMhrovQty)}
-              </span>
-              <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-100">
-                DI − 60%: {inr(apiKpis.supplyBalanceDiQty)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>MHROV Done Qty</span>
-                  <span className="text-[9px] bg-teal-50 text-teal-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovDoneCount} Done</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovDoneQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Eligible for 60% Supply Bill</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-blue-700 mb-1 flex items-center justify-between">
-                  <span>− Supply (60%) Qty</span>
-                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply60Count} Bills</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply60Qty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Billed: ₹{cr(apiKpis.supply60Billed)} Cr</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>Supply (30%) Qty</span>
-                  <span className="text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply30Count} Bills</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply30Qty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Bal 30% (60% − 30%): {inr(apiKpis.supplyBalance30Qty)}</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-cyan-50 p-3 rounded-lg border border-cyan-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
-                  <span>= Bal Supply (MHROV)</span>
-                  <span className="text-[9px] bg-cyan-200/80 text-cyan-900 px-1.5 py-0.2 rounded font-bold">MHROV − 60%</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-24 bg-cyan-200/60 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-cyan-800">{inr(apiKpis.supplyBalanceMhrovQty)}</div>
-                    <div className="text-[10px] text-cyan-600 font-semibold mt-0.5">Certified Pending 60% Bill</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-sky-50 p-3 rounded-lg border border-sky-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-sky-700 mb-1 flex items-center justify-between">
-                  <span>= Bal Supply (vs DI)</span>
-                  <span className="text-[9px] bg-sky-200/80 text-sky-900 px-1.5 py-0.2 rounded font-bold">DI − 60%</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-24 bg-sky-200/60 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-sky-800">{inr(apiKpis.supplyBalanceDiQty)}</div>
-                    <div className="text-[10px] text-sky-600 font-semibold mt-0.5">Total DI Pending 60% Bill</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {apiKpis.supplyCircles && apiKpis.supplyCircles.length > 0 && (
-            <div className="mt-3 bg-cyan-50/40 p-3 rounded-lg border border-cyan-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-cyan-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-600" />
-                  Circle-Wise Supply Bill Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against DI Qty, MHROV Done Qty, and Client Supply Bills (60% & 30%)
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.supplyCircles.map((c: any, idx: number) => {
-                  const pct = c.mhrovDoneQty > 0 ? ((c.supply60Qty / c.mhrovDoneQty) * 100).toFixed(1) : '0.0';
-                  return (
-                    <div key={idx} className="bg-white border border-cyan-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800">{pct}% Billed</span>
-                        </div>
-                        <div className="space-y-1 text-[11px]">
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Total DI Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.diQty || 0)}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>MHROV Done Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.mhrovDoneQty || 0)}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Supply (60%) Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.supply60Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply60Count || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Supply (30%) Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.supply30Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply30Count || 0})</span></span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-2 pt-1.5 border-t border-cyan-50 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-cyan-700">Bal (MHROV − 60%):</span>
-                          <span className="text-xs font-extrabold text-cyan-900">{inr(c.balanceSupplyMhrovQty || 0)}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-sky-700">Bal (DI − 60%):</span>
-                          <span className="text-xs font-extrabold text-sky-900">{inr(c.balanceSupplyDiQty || 0)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* JMC Math & Audit Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-amber-600" /> JMC Math & Audit Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-400">Balance for JMC:</span>
-              <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
-                Issued − JMC: {inr(apiKpis.jmcBalanceIssuedQty)}
-              </span>
-              <span className="font-bold text-orange-700 bg-orange-50 px-2 py-0.5 rounded border border-orange-100">
-                LOA − JMC: {inr(apiKpis.jmcBalanceLoaQty)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>LOA Qty</span>
-                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Scope</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>Material Issued (MIN)</span>
-                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Issued</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.materialIssued)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Issued to Contractors</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
-                  <span>− JMC Done Qty</span>
-                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Certified / Claimed JMC</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-amber-700 mb-1 flex items-center justify-between">
-                  <span>= Balance (Issued − JMC)</span>
-                  <span className="text-[9px] bg-amber-200/80 text-amber-900 px-1.5 py-0.2 rounded font-bold">Site Pending</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-24 bg-amber-200/60 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-amber-800">{inr(apiKpis.jmcBalanceIssuedQty)}</div>
-                    <div className="text-[10px] text-amber-600 font-semibold mt-0.5">Issued − JMC Done</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-orange-50 p-3 rounded-lg border border-orange-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-orange-700 mb-1 flex items-center justify-between">
-                  <span>= Balance (LOA − JMC)</span>
-                  <span className="text-[9px] bg-orange-200/80 text-orange-900 px-1.5 py-0.2 rounded font-bold">LOA Pending</span>
-                </div>
-                {kpiLoading ? (
-                  <div className="h-6 w-24 bg-orange-200/60 animate-pulse rounded"></div>
-                ) : (
-                  <>
-                    <div className="text-base font-extrabold text-orange-800">{inr(apiKpis.jmcBalanceLoaQty)}</div>
-                    <div className="text-[10px] text-orange-600 font-semibold mt-0.5">LOA Qty − JMC Done</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {apiKpis.jmcCircles && apiKpis.jmcCircles.length > 0 && (
-            <div className="mt-3 bg-amber-50/40 p-3 rounded-lg border border-amber-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-amber-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
-                  Circle-Wise JMC Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against LOA Qty, Material Issue Notes (MIN), and JMC Register
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.jmcCircles.map((c: any, idx: number) => {
-                  const pct = c.issuedQty > 0 ? ((c.jmcQty / c.issuedQty) * 100).toFixed(1) : '0.0';
-                  return (
-                    <div key={idx} className="bg-white border border-amber-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{pct}% vs MIN</span>
-                        </div>
-                        <div className="space-y-1 text-[11px]">
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>LOA Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Issued Qty (MIN):</span>
-                            <span className="font-semibold text-slate-700">{inr(c.issuedQty || 0)}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>JMC Done Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.jmcQty || 0)} <span className="text-[9px] text-slate-400">({c.jmcCount || 0})</span></span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-2 pt-1.5 border-t border-amber-50 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-amber-700">Bal (Issued − JMC):</span>
-                          <span className="text-xs font-extrabold text-amber-900">{inr(c.balanceJmcIssuedQty || 0)}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-orange-700">Bal (LOA − JMC):</span>
-                          <span className="text-xs font-extrabold text-orange-900">{inr(c.balanceJmcLoaQty || 0)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Erection Bill Math & Audit Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-violet-600" /> Erection Bill Math & Audit Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-400">Balance Erection Bill:</span>
-              <span className="font-bold text-violet-700 bg-violet-50 px-2 py-0.5 rounded border border-violet-100">
-                JMC − Er 90%: {inr(apiKpis.erectionBalanceJmcQty)}
-              </span>
-              <span className="font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-100">
-                LOA − Er 90%: {inr(apiKpis.erectionBalanceLoaQty)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>JMC Done Qty</span>
-                  <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Certified Erection Base</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>LOA Qty</span>
-                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Scope</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
-                  <span>− Erection (90%) Qty</span>
-                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.erection90Count} Bills</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.erection90Qty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Billed: ₹{cr(apiKpis.erection90Billed)} Cr</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-violet-50 p-3 rounded-lg border border-violet-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-violet-700 mb-1 flex items-center justify-between">
-                  <span>= Bal (JMC − Er 90%)</span>
-                  <span className="text-[9px] bg-violet-200/80 text-violet-900 px-1.5 py-0.2 rounded font-bold">JMC Unbilled</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-violet-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-violet-800">{inr(apiKpis.erectionBalanceJmcQty)}</div>
-                    <div className="text-[10px] text-violet-600 font-semibold mt-0.5">JMC Done − Erection 90%</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-purple-50 p-3 rounded-lg border border-purple-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-purple-700 mb-1 flex items-center justify-between">
-                  <span>= Bal (LOA − Er 90%)</span>
-                  <span className="text-[9px] bg-purple-200/80 text-purple-900 px-1.5 py-0.2 rounded font-bold">LOA Pending</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-purple-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-purple-800">{inr(apiKpis.erectionBalanceLoaQty)}</div>
-                    <div className="text-[10px] text-purple-600 font-semibold mt-0.5">LOA Qty − Erection 90%</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {apiKpis.erectionCircles && apiKpis.erectionCircles.length > 0 && (
-            <div className="mt-3 bg-violet-50/40 p-3 rounded-lg border border-violet-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-violet-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-violet-600" />
-                  Circle-Wise Erection Bill Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against LOA Qty, JMC Register, and Erection (90%) Invoices
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.erectionCircles.map((c: any, idx: number) => {
-                  const pct = c.jmcQty > 0 ? ((c.erection90Qty / c.jmcQty) * 100).toFixed(1) : '0.0';
-                  return (
-                    <div key={idx} className="bg-white border border-violet-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">{pct}% vs JMC</span>
-                        </div>
-                        <div className="space-y-1 text-[11px]">
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>LOA Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>JMC Done Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.jmcQty || 0)}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Erection (90%) Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.erection90Qty || 0)} <span className="text-[9px] text-slate-400">({c.erection90Count || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Contractor Bill Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.contractorQty || 0)} <span className="text-[9px] text-slate-400">({c.contractorCount || 0})</span></span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-2 pt-1.5 border-t border-violet-50 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-violet-700">Bal (JMC − Er 90%):</span>
-                          <span className="text-xs font-extrabold text-violet-900">{inr(c.balanceErectionJmcQty || 0)}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-purple-700">Bal (LOA − Er 90%):</span>
-                          <span className="text-xs font-extrabold text-purple-900">{inr(c.balanceErectionLoaQty || 0)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* 30% Retention & 10% Retention Math & Audit Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-fuchsia-600" /> 30% & 10% Retention Math & Audit Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-400">Balance 30% Retention:</span>
-              <span className="font-bold text-fuchsia-700 bg-fuchsia-50 px-2 py-0.5 rounded border border-fuchsia-100">
-                60% − 30%: {inr(apiKpis.retention30BalanceQty)}
-              </span>
-              <span className="font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded border border-pink-100">
-                10% Retention: {inr(apiKpis.retention10TotalBalanceQty)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>Supply (60%) Qty</span>
-                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply60Count} Bills</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply60Qty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Base for 30% Release</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
-                  <span>− Supply (30%) Qty</span>
-                  <span className="text-[9px] bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply30Count} Bills</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply30Qty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">30% Already Released</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-fuchsia-50 p-3 rounded-lg border border-fuchsia-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-fuchsia-700 mb-1 flex items-center justify-between">
-                  <span>= Balance 30% Retention</span>
-                  <span className="text-[9px] bg-fuchsia-200/80 text-fuchsia-900 px-1.5 py-0.2 rounded font-bold">60% − 30%</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-fuchsia-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-fuchsia-800">{inr(apiKpis.retention30BalanceQty)}</div>
-                    <div className="text-[10px] text-fuchsia-600 font-semibold mt-0.5">Pending 30% Supply Release</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>Erection (90%) Qty</span>
-                  <span className="text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.erection90Count} Bills</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.erection90Qty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">10% Held Till Handover</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-pink-50 p-3 rounded-lg border border-pink-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-pink-700 mb-1 flex items-center justify-between">
-                  <span>= Balance 10% Retention</span>
-                  <span className="text-[9px] bg-pink-200/80 text-pink-900 px-1.5 py-0.2 rounded font-bold">Handover</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-pink-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-pink-800">{inr(apiKpis.retention10TotalBalanceQty)}</div>
-                    <div className="text-[10px] text-pink-600 font-semibold mt-0.5">Supply 60% + Erection 90%</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {apiKpis.retentionCircles && apiKpis.retentionCircles.length > 0 && (
-            <div className="mt-3 bg-fuchsia-50/40 p-3 rounded-lg border border-fuchsia-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-fuchsia-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-fuchsia-600" />
-                  Circle-Wise 30% & 10% Retention Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against Client Supply Bills (60% & 30%) and Erection (90%) Invoices
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.retentionCircles.map((c: any, idx: number) => {
-                  const pct = c.supply60Qty > 0 ? ((c.supply30Qty / c.supply60Qty) * 100).toFixed(1) : '0.0';
-                  return (
-                    <div key={idx} className="bg-white border border-fuchsia-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800">{pct}% 30% Rel.</span>
-                        </div>
-                        <div className="space-y-1 text-[11px]">
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Supply (60%) Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.supply60Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply60Count || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Supply (30%) Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.supply30Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply30Count || 0})</span></span>
-                          </div>
-                          <div className="flex justify-between items-center text-slate-500">
-                            <span>Erection (90%) Qty:</span>
-                            <span className="font-semibold text-slate-700">{inr(c.erection90Qty || 0)} <span className="text-[9px] text-slate-400">({c.erection90Count || 0})</span></span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-2 pt-1.5 border-t border-fuchsia-50 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-fuchsia-700">Bal 30% (60% − 30%):</span>
-                          <span className="text-xs font-extrabold text-fuchsia-900">{inr(c.balance30RetentionQty || 0)}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-pink-700">Bal 10% Retention:</span>
-                          <span className="text-xs font-extrabold text-pink-900">{inr(c.balance10RetentionQty || 0)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Supply / Short Math & Audit Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-rose-600" /> Supply / Short Math & Audit Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-400">Balance Supply / Short:</span>
-              <span className="font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-100">
-                DI − Inward: {inr(apiKpis.supplyShortDiInwardQty)}
-              </span>
-              <span className="font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-100">
-                LOA − Inward: {inr(apiKpis.supplyShortLoaInwardQty)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">LOA Qty</div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract Supply Scope</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
-                  <span>Total DI Qty</span>
-                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diTotalQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Dispatched Material</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
-                  <span>− Store Inward Qty</span>
-                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diInwardCount} Inwards</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diInwardQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Received at Store</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-rose-50 p-3 rounded-lg border border-rose-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-rose-700 mb-1 flex items-center justify-between">
-                  <span>= Short (DI − Inward)</span>
-                  <span className="text-[9px] bg-rose-200/80 text-rose-900 px-1.5 py-0.2 rounded font-bold">DI Short</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-rose-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-rose-800">{inr(apiKpis.supplyShortDiInwardQty)}</div>
-                    <div className="text-[10px] text-rose-600 font-semibold mt-0.5">Dispatched Pending Inward</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-red-50 p-3 rounded-lg border border-red-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-red-700 mb-1 flex items-center justify-between">
-                  <span>= Bal (LOA − Inward)</span>
-                  <span className="text-[9px] bg-red-200/80 text-red-900 px-1.5 py-0.2 rounded font-bold">Supply Pending</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-red-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-red-800">{inr(apiKpis.supplyShortLoaInwardQty)}</div>
-                    <div className="text-[10px] text-red-600 font-semibold mt-0.5">LOA Qty − Store Inward</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {apiKpis.supplyShortCircles && apiKpis.supplyShortCircles.length > 0 && (
-            <div className="mt-3 bg-rose-50/40 p-3 rounded-lg border border-rose-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-rose-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-rose-600" />
-                  Circle-Wise Supply / Short Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against LOA Qty, Dispatch Instructions, and Store Inward Entries
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.supplyShortCircles.map((c: any, idx: number) => (
-                  <div key={idx} className="bg-white border border-rose-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                        <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">
-                          {c.diQty > 0 ? ((c.inwardQty / c.diQty) * 100).toFixed(1) : '0.0'}% Recv
-                        </span>
-                      </div>
-                      <div className="space-y-1 text-[11px]">
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>LOA Qty:</span>
-                          <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>Total DI Qty:</span>
-                          <span className="font-semibold text-slate-700">{inr(c.diQty || 0)}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>Store Inward Qty:</span>
-                          <span className="font-semibold text-slate-700">{inr(c.inwardQty || 0)}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mt-2 pt-1.5 border-t border-rose-50 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold text-rose-700">Short (DI − Inward):</span>
-                        <span className="text-xs font-extrabold text-rose-900">{inr(c.balanceShortDiInwardQty || 0)}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold text-red-700">Bal (LOA − Inward):</span>
-                        <span className="text-xs font-extrabold text-red-900">{inr(c.balanceSupplyLoaInwardQty || 0)}</span>
-                      </div>
-                    </div>
+                      </>
+                    )}
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Erection / Saving Math & Audit Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-lime-600" /> Erection / Saving Math & Audit Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-400">Balance Erection / Saving:</span>
-              <span className="font-bold text-lime-700 bg-lime-50 px-2 py-0.5 rounded border border-lime-100">
-                LOA − JMC: {inr(apiKpis.erectionSavingLoaQty)}
-              </span>
-              <span className="font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded border border-green-100">
-                BOM − JMC: {inr(apiKpis.erectionSavingBomQty)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">LOA Qty</div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">BOM Qty</div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.bomTotalQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Surveyed BOM Qty</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
-                  <span>− JMC Done Qty</span>
-                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
                 </div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Executed at Site</div>
-                  </>
-                )}
-              </div>
-            </div>
 
-            <div className="bg-lime-50 p-3 rounded-lg border border-lime-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-lime-700 mb-1 flex items-center justify-between">
-                  <span>= Saving (LOA − JMC)</span>
-                  <span className="text-[9px] bg-lime-200/80 text-lime-900 px-1.5 py-0.2 rounded font-bold">LOA − JMC</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-lime-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-lime-800">{inr(apiKpis.erectionSavingLoaQty)}</div>
-                    <div className="text-[10px] text-lime-700 font-semibold mt-0.5">LOA Qty − JMC Done</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-green-50 p-3 rounded-lg border border-green-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-green-700 mb-1 flex items-center justify-between">
-                  <span>= Saving (BOM − JMC)</span>
-                  <span className="text-[9px] bg-green-200/80 text-green-900 px-1.5 py-0.2 rounded font-bold">BOM − JMC</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-green-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-green-800">{inr(apiKpis.erectionSavingBomQty)}</div>
-                    <div className="text-[10px] text-green-700 font-semibold mt-0.5">BOM Qty − JMC Done</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {apiKpis.erectionSavingCircles && apiKpis.erectionSavingCircles.length > 0 && (
-            <div className="mt-3 bg-lime-50/40 p-3 rounded-lg border border-lime-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-lime-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-lime-600" />
-                  Circle-Wise Erection / Saving Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against LOA Qty, BOM Qty, and JMC Executed Qty
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.erectionSavingCircles.map((c: any, idx: number) => (
-                  <div key={idx} className="bg-white border border-lime-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                        <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-lime-100 text-lime-800">
-                          {c.loaQty > 0 ? ((c.jmcQty / c.loaQty) * 100).toFixed(1) : '0.0'}% Done
-                        </span>
-                      </div>
-                      <div className="space-y-1 text-[11px]">
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>LOA Qty:</span>
-                          <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>BOM Qty:</span>
-                          <span className="font-semibold text-slate-700">{inr(c.bomQty || 0)}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>JMC Done Qty:</span>
-                          <span className="font-semibold text-slate-700">{inr(c.jmcQty || 0)}</span>
-                        </div>
-                      </div>
+                {/* Supply 30% */}
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
+                      <span>+ Supply (30%)</span>
+                      <span className="text-[9px] bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply30Count} Bills</span>
                     </div>
-                    <div className="mt-2 pt-1.5 border-t border-lime-50 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold text-lime-700">Saving (LOA − JMC):</span>
-                        <span className="text-xs font-extrabold text-lime-900">{inr(c.balanceSavingLoaQty || 0)}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold text-green-700">Saving (BOM − JMC):</span>
-                        <span className="text-xs font-extrabold text-green-900">{inr(c.balanceSavingBomQty || 0)}</span>
-                      </div>
-                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">₹{cr(apiKpis.supply30Billed)} Cr</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate" title={`Base: ₹${cr(apiKpis.supply30BaseAmount)} + GST: ₹${cr(apiKpis.supply30GstAmount)}`}>
+                          Base: ₹{cr(apiKpis.supply30BaseAmount)} + GST: ₹{cr(apiKpis.supply30GstAmount)}
+                        </div>
+                      </>
+                    )}
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Stock in Books & Physical Store Math & Audit Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-sky-600" /> Stock in Books & Physical Store Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-              <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-100">
-                Stock in Books: {inr(apiKpis.stockBooksQty)}
-              </span>
-              <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
-                Physical In Store: {inr(apiKpis.stockPhysicalQty)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">Store Inward + Transfer In</div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.totalInwardQty + apiKpis.totalTransferInQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Inward: {inr(apiKpis.totalInwardQty)} + TI: {inr(apiKpis.totalTransferInQty)}</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-rose-700 mb-1">− Issued (MIN) & Transfer Out</div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.materialIssued + apiKpis.totalTransferOutQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">MIN: {inr(apiKpis.materialIssued)} + TO: {inr(apiKpis.totalTransferOutQty)}</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1">+ Contractor Returns</div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.totalReturnsQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Returned to Store</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-sky-50 p-3 rounded-lg border border-sky-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-sky-700 mb-1 flex items-center justify-between">
-                  <span>= Stock in Books</span>
-                  <span className="text-[9px] bg-sky-200/80 text-sky-900 px-1.5 py-0.2 rounded font-bold">Ledger</span>
                 </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-sky-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-sky-800">{inr(apiKpis.stockBooksQty)}</div>
-                    <div className="text-[10px] text-sky-600 font-semibold mt-0.5">Inward + TI − MIN − TO</div>
-                  </>
-                )}
-              </div>
-            </div>
 
-            <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
-                  <span>= Physical In Store</span>
-                  <span className="text-[9px] bg-emerald-200/80 text-emerald-900 px-1.5 py-0.2 rounded font-bold">With Returns</span>
-                </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-emerald-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-emerald-800">{inr(apiKpis.stockPhysicalQty)}</div>
-                    <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">Books + Contractor Returns</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {apiKpis.stockInsuranceCircles && apiKpis.stockInsuranceCircles.length > 0 && (
-            <div className="mt-3 bg-sky-50/40 p-3 rounded-lg border border-sky-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-sky-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
-                  Circle-Wise Stock in Books & Physical Store Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against Store Inward, Store Transfers, Contractor Issues (MIN), and Returns
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.stockInsuranceCircles.map((c: any, idx: number) => (
-                  <div key={idx} className="bg-white border border-sky-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                        <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">Store</span>
-                      </div>
-                      <div className="space-y-1 text-[11px]">
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>Inward + TI:</span>
-                          <span className="font-semibold text-slate-700">{inr((c.inwardQty || 0) + (c.transferInQty || 0))}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>Issued + TO:</span>
-                          <span className="font-semibold text-slate-700">{inr((c.issuedQty || 0) + (c.transferOutQty || 0))}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>Returns:</span>
-                          <span className="font-semibold text-slate-700">{inr(c.returnedQty || 0)}</span>
-                        </div>
-                      </div>
+                {/* Erection 90% */}
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-amber-700 mb-1 flex items-center justify-between">
+                      <span>+ Erection (90%)</span>
+                      <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.erection90Count} Bills</span>
                     </div>
-                    <div className="mt-2 pt-1.5 border-t border-sky-50 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold text-sky-700">Stock in Books:</span>
-                        <span className="text-xs font-extrabold text-sky-900">{inr(c.balanceStockBooksQty || 0)}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold text-emerald-700">Physical In Store:</span>
-                        <span className="text-xs font-extrabold text-emerald-900">{inr(c.balancePhysicalStoreQty || 0)}</span>
-                      </div>
-                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">₹{cr(apiKpis.erection90Billed)} Cr</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate" title={`Base: ₹${cr(apiKpis.erection90BaseAmount)} + GST: ₹${cr(apiKpis.erection90GstAmount)}`}>
+                          Base: ₹{cr(apiKpis.erection90BaseAmount)} + GST: ₹{cr(apiKpis.erection90GstAmount)}
+                        </div>
+                      </>
+                    )}
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Insurance Claim / Missing Math & Audit Breakdown */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
-              <FileText className="w-3.5 h-3.5 text-red-600" /> Insurance Claim / Missing Math & Audit Breakdown
-            </div>
-            <div className="text-xs text-slate-500 flex items-center gap-2">
-              <span className="font-medium text-slate-400">Total Claim / Missing Qty:</span>
-              <span className="font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-100">
-                {inr(apiKpis.insuranceMissingTotalQty)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">Invoice Short (Inv − Recv)</div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.insuranceInvoiceShortQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Inward Invoice vs Received</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-amber-700 mb-1">In-Transit (TO − TI)</div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.insuranceInTransitQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Transfer Out Pending Receipt</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">Rejected / SRT Qty</div>
-                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.insuranceRejectedSrtQty)}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Marked Rejected / Short</div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-red-50 p-3 rounded-lg border border-red-200 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-red-700 mb-1 flex items-center justify-between">
-                  <span>= Balance Claim / Missing</span>
-                  <span className="text-[9px] bg-red-200/80 text-red-900 px-1.5 py-0.2 rounded font-bold">Audit</span>
                 </div>
-                {kpiLoading ? <div className="h-6 w-24 bg-red-200/60 animate-pulse rounded"></div> : (
-                  <>
-                    <div className="text-base font-extrabold text-red-800">{inr(apiKpis.insuranceMissingTotalQty)}</div>
-                    <div className="text-[10px] text-red-600 font-semibold mt-0.5">Inv Short + Transit + Rejected</div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
 
-          {apiKpis.stockInsuranceCircles && apiKpis.stockInsuranceCircles.length > 0 && (
-            <div className="mt-3 bg-red-50/40 p-3 rounded-lg border border-red-100/60 w-full text-left">
-              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
-                <span className="flex items-center gap-1.5 font-bold text-red-900">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-red-600" />
-                  Circle-Wise Insurance Claim / Missing Reconciliation Ledger
-                </span>
-                <span className="text-[10px] text-slate-500 font-normal">
-                  Verified against Inward Invoice Shortages, Rejected/SRT, and In-Transit Transfers
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {apiKpis.stockInsuranceCircles.map((c: any, idx: number) => (
-                  <div key={idx} className="bg-white border border-red-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                        <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
-                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-red-100 text-red-800">Claim</span>
-                      </div>
-                      <div className="space-y-1 text-[11px]">
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>Invoice Short:</span>
-                          <span className="font-semibold text-slate-700">{inr(c.invoiceShortQty || 0)}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>In-Transit (TO − TI):</span>
-                          <span className="font-semibold text-slate-700">{inr(c.inTransitQty || 0)}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-slate-500">
-                          <span>Rejected / SRT:</span>
-                          <span className="font-semibold text-slate-700">{inr((c.rejectedQty || 0) + (c.srtQty || 0))}</span>
-                        </div>
-                      </div>
+                {/* Contractor Bills */}
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                      <span>+ Contractor Bills</span>
+                      <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.contractorCount} Bills</span>
                     </div>
-                    <div className="mt-2 pt-1.5 border-t border-red-50 flex items-center justify-between">
-                      <span className="text-[10px] uppercase font-bold text-red-700">Bal Claim / Missing:</span>
-                      <span className="text-xs font-extrabold text-red-900">{inr(c.balanceInsuranceMissingQty || 0)}</span>
-                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">₹{cr(apiKpis.contractorBilled)} Cr</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate" title={`Base: ₹${cr(apiKpis.contractorBaseAmount)} + GST: ₹${cr(apiKpis.contractorGstAmount)}`}>
+                          Base: ₹{cr(apiKpis.contractorBaseAmount)} + GST: ₹{cr(apiKpis.contractorGstAmount)}
+                        </div>
+                      </>
+                    )}
                   </div>
-                ))}
+                </div>
+
+                {/* Retention / Handover 10% */}
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>+ Retention (10%)</span>
+                      <span className="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.2 rounded font-semibold">Pending</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">₹{cr(apiKpis.retentionBilled)} Cr</div>
+                        <div className="text-[10px] text-slate-400 font-medium mt-0.5">Milestone Pending</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Total RA Billed */}
+                <div className="bg-purple-50 p-3 rounded-lg border border-purple-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-purple-700 mb-1 flex items-center justify-between">
+                      <span>= Total RA Billed</span>
+                      <span className="text-[9px] bg-purple-200/80 text-purple-900 px-1.5 py-0.2 rounded font-bold">
+                        {apiKpis.totalBillingCount || (apiKpis.supplyCount + apiKpis.erectionCount)} Total
+                      </span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-24 bg-purple-200/60 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-purple-800">
+                          ₹{cr(apiKpis.supplyBilled + apiKpis.erectionBilled + apiKpis.retentionBilled)} Cr
+                        </div>
+                        <div className="text-[10px] text-purple-600 font-semibold mt-0.5">Certified / Booked</div>
+                      </>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          )}
-        </section>
-        </>
+
+              {/* Circle-wise Reconciliation Cards */}
+              {apiKpis.billingCircles && apiKpis.billingCircles.length > 0 && (
+                <div className="mt-3 bg-purple-50/40 p-3 rounded-lg border border-purple-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-purple-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-600" />
+                      Circle-Wise RA Billing Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      All circles verified against Client Bills (60% & 30%) and Contractor Invoices (Erection 90% & Contractor Bills)
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.billingCircles.map((c: any, idx: number) => {
+                      const grandTotalAll = apiKpis.supplyBilled + apiKpis.erectionBilled + apiKpis.retentionBilled;
+                      const pct = grandTotalAll > 0 ? ((c.totalAmount / grandTotalAll) * 100).toFixed(1) : '0.0';
+                      return (
+                        <div key={idx} className="bg-white border border-purple-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                              <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">{pct}%</span>
+                            </div>
+                            <div className="space-y-1 text-[11px]">
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Supply (60%):</span>
+                                <span className="font-semibold text-slate-700">₹{cr(c.supply60Amount || 0)} Cr <span className="text-[9px] text-slate-400">({c.supply60Count || 0})</span></span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Supply (30%):</span>
+                                <span className="font-semibold text-slate-700">₹{cr(c.supply30Amount || 0)} Cr <span className="text-[9px] text-slate-400">({c.supply30Count || 0})</span></span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Erection (90%):</span>
+                                <span className="font-semibold text-slate-700">₹{cr(c.erection90Amount || 0)} Cr <span className="text-[9px] text-slate-400">({c.erection90Count || 0})</span></span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Contractor Bill:</span>
+                                <span className="font-semibold text-slate-700">₹{cr(c.contractorAmount || 0)} Cr <span className="text-[9px] text-slate-400">({c.contractorCount || 0})</span></span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="mt-2 pt-1.5 border-t border-purple-50 flex items-center justify-between">
+                            <span className="text-[10px] uppercase font-bold text-purple-700">Total Billed:</span>
+                            <span className="text-xs font-extrabold text-purple-900">₹{cr(c.totalAmount)} Cr</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* DI Math & Audit Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-blue-600" /> DI Math & Audit Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-400">Balance DI:</span>
+                  <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+                    vs LOA: {inr(apiKpis.diBalanceLoaQty)}
+                  </span>
+                  <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
+                    vs BOM: {inr(apiKpis.diBalanceBomQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>LOA Qty</span>
+                      <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Target</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>BOM Qty</span>
+                      <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Design</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.bomTotalQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Surveyed BOM Qty</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
+                      <span>− Total DI Qty</span>
+                      <span className="text-[9px] bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diTotalQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Active: {apiKpis.diActiveCount} | Draft: {apiKpis.diDraftCount}</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-blue-50 p-3 rounded-lg border border-blue-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-blue-700 mb-1 flex items-center justify-between">
+                      <span>= Balance DI (LOA)</span>
+                      <span className="text-[9px] bg-blue-200/80 text-blue-900 px-1.5 py-0.2 rounded font-bold">LOA − DI</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-24 bg-blue-200/60 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-blue-800">{inr(apiKpis.diBalanceLoaQty)}</div>
+                        <div className="text-[10px] text-blue-600 font-semibold mt-0.5">LOA Qty − DI Qty</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-indigo-50 p-3 rounded-lg border border-indigo-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-indigo-700 mb-1 flex items-center justify-between">
+                      <span>= Balance DI (BOM)</span>
+                      <span className="text-[9px] bg-indigo-200/80 text-indigo-900 px-1.5 py-0.2 rounded font-bold">BOM − DI</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-24 bg-indigo-200/60 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-indigo-800">{inr(apiKpis.diBalanceBomQty)}</div>
+                        <div className="text-[10px] text-indigo-600 font-semibold mt-0.5">BOM Qty − DI Qty</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {apiKpis.diCircles && apiKpis.diCircles.length > 0 && (
+                <div className="mt-3 bg-blue-50/40 p-3 rounded-lg border border-blue-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-blue-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
+                      Circle-Wise DI Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      Verified against LOA Qty, BOM Qty, and Dispatch Instructions (by line-item circle)
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.diCircles.map((c: any, idx: number) => {
+                      const pct = apiKpis.diTotalQty > 0 ? ((c.diQty / apiKpis.diTotalQty) * 100).toFixed(1) : '0.0';
+                      return (
+                        <div key={idx} className="bg-white border border-blue-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                              <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">{pct}%</span>
+                            </div>
+                            <div className="space-y-1 text-[11px]">
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>LOA Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>BOM Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.bomQty || 0)}</span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Total DI Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.diQty || 0)} <span className="text-[9px] text-slate-400">({c.diCount || 0})</span></span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="mt-2 pt-1.5 border-t border-blue-50 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-blue-700">Bal DI (LOA − DI):</span>
+                              <span className="text-xs font-extrabold text-blue-900">{inr(c.balanceDiLoaQty || 0)}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-indigo-700">Bal DI (BOM − DI):</span>
+                              <span className="text-xs font-extrabold text-indigo-900">{inr(c.balanceDiBomQty || 0)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* MHROV Math & Audit Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-teal-600" /> MHROV Math & Audit Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-400">Balance MHROV:</span>
+                  <span className="font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-100">
+                    DI − MHROV: {inr(apiKpis.mhrovBalanceDiQty)}
+                  </span>
+                  <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                    Inward − MHROV: {inr(apiKpis.mhrovBalanceInwardQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>Total DI Qty</span>
+                      <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diTotalQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">All Dispatched Material</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>Store Inward Qty</span>
+                      <span className="text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovInwardCount} Inwards</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovInwardQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Received at Store</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                      <span>− MHROV Done Qty</span>
+                      <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovDoneCount} Done</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovDoneQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Pending Docs: {apiKpis.mhrovPendingCount} ({inr(apiKpis.mhrovPendingQty)})</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-teal-50 p-3 rounded-lg border border-teal-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-teal-700 mb-1 flex items-center justify-between">
+                      <span>= Balance (DI − MHROV)</span>
+                      <span className="text-[9px] bg-teal-200/80 text-teal-900 px-1.5 py-0.2 rounded font-bold">Total DI Pending</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-24 bg-teal-200/60 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-teal-800">{inr(apiKpis.mhrovBalanceDiQty)}</div>
+                        <div className="text-[10px] text-teal-600 font-semibold mt-0.5">Un-invoiced + Store Pending</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                      <span>= Balance (Inward − MHROV)</span>
+                      <span className="text-[9px] bg-emerald-200/80 text-emerald-900 px-1.5 py-0.2 rounded font-bold">Store Only</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-24 bg-emerald-200/60 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-emerald-800">{inr(apiKpis.mhrovBalanceInwardQty)}</div>
+                        <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">At Store Awaiting MHROV</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {apiKpis.mhrovCircles && apiKpis.mhrovCircles.length > 0 && (
+                <div className="mt-3 bg-teal-50/40 p-3 rounded-lg border border-teal-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-teal-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />
+                      Circle-Wise MHROV Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      Tracks both Total DI Pending (DI − MHROV) and Store-Only Pending (Inward − MHROV)
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.mhrovCircles.map((c: any, idx: number) => {
+                      const pct = c.diQty > 0 ? ((c.mhrovDoneQty / c.diQty) * 100).toFixed(1) : '0.0';
+                      return (
+                        <div key={idx} className="bg-white border border-teal-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                              <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">{pct}% vs DI</span>
+                            </div>
+                            <div className="space-y-1 text-[11px]">
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Total DI Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.diQty || 0)} <span className="text-[9px] text-slate-400">({c.diCount || 0})</span></span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Store Inward Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.inwardQty || 0)} <span className="text-[9px] text-slate-400">({c.inwardCount || 0})</span></span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>MHROV Done Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.mhrovDoneQty || 0)} <span className="text-[9px] text-slate-400">({c.mhrovDoneCount || 0})</span></span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Pending MHROV:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.mhrovPendingQty || 0)} <span className="text-[9px] text-slate-400">({c.mhrovPendingCount || 0})</span></span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="mt-2 pt-1.5 border-t border-teal-50 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-teal-700">Bal (DI − MHROV):</span>
+                              <span className="text-xs font-extrabold text-teal-900">{inr(c.balanceMhrovDiQty || 0)}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-emerald-700">Bal (Inward − MHROV):</span>
+                              <span className="text-xs font-extrabold text-emerald-900">{inr(c.balanceMhrovInwardQty || 0)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Supply Bill Math & Audit Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-cyan-600" /> Supply Bill Math & Audit Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-400">Balance Supply Bill:</span>
+                  <span className="font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-100">
+                    MHROV − 60%: {inr(apiKpis.supplyBalanceMhrovQty)}
+                  </span>
+                  <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-100">
+                    DI − 60%: {inr(apiKpis.supplyBalanceDiQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>MHROV Done Qty</span>
+                      <span className="text-[9px] bg-teal-50 text-teal-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.mhrovDoneCount} Done</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.mhrovDoneQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Eligible for 60% Supply Bill</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-blue-700 mb-1 flex items-center justify-between">
+                      <span>− Supply (60%) Qty</span>
+                      <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply60Count} Bills</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply60Qty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Billed: ₹{cr(apiKpis.supply60Billed)} Cr</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>Supply (30%) Qty</span>
+                      <span className="text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply30Count} Bills</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply30Qty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Bal 30% (60% − 30%): {inr(apiKpis.supplyBalance30Qty)}</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-cyan-50 p-3 rounded-lg border border-cyan-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
+                      <span>= Bal Supply (MHROV)</span>
+                      <span className="text-[9px] bg-cyan-200/80 text-cyan-900 px-1.5 py-0.2 rounded font-bold">MHROV − 60%</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-24 bg-cyan-200/60 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-cyan-800">{inr(apiKpis.supplyBalanceMhrovQty)}</div>
+                        <div className="text-[10px] text-cyan-600 font-semibold mt-0.5">Certified Pending 60% Bill</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-sky-50 p-3 rounded-lg border border-sky-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-sky-700 mb-1 flex items-center justify-between">
+                      <span>= Bal Supply (vs DI)</span>
+                      <span className="text-[9px] bg-sky-200/80 text-sky-900 px-1.5 py-0.2 rounded font-bold">DI − 60%</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-24 bg-sky-200/60 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-sky-800">{inr(apiKpis.supplyBalanceDiQty)}</div>
+                        <div className="text-[10px] text-sky-600 font-semibold mt-0.5">Total DI Pending 60% Bill</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {apiKpis.supplyCircles && apiKpis.supplyCircles.length > 0 && (
+                <div className="mt-3 bg-cyan-50/40 p-3 rounded-lg border border-cyan-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-cyan-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-cyan-600" />
+                      Circle-Wise Supply Bill Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      Verified against DI Qty, MHROV Done Qty, and Client Supply Bills (60% & 30%)
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.supplyCircles.map((c: any, idx: number) => {
+                      const pct = c.mhrovDoneQty > 0 ? ((c.supply60Qty / c.mhrovDoneQty) * 100).toFixed(1) : '0.0';
+                      return (
+                        <div key={idx} className="bg-white border border-cyan-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                              <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800">{pct}% Billed</span>
+                            </div>
+                            <div className="space-y-1 text-[11px]">
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Total DI Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.diQty || 0)}</span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>MHROV Done Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.mhrovDoneQty || 0)}</span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Supply (60%) Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.supply60Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply60Count || 0})</span></span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Supply (30%) Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.supply30Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply30Count || 0})</span></span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="mt-2 pt-1.5 border-t border-cyan-50 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-cyan-700">Bal (MHROV − 60%):</span>
+                              <span className="text-xs font-extrabold text-cyan-900">{inr(c.balanceSupplyMhrovQty || 0)}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-sky-700">Bal (DI − 60%):</span>
+                              <span className="text-xs font-extrabold text-sky-900">{inr(c.balanceSupplyDiQty || 0)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* JMC Math & Audit Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-amber-600" /> JMC Math & Audit Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-400">Balance for JMC:</span>
+                  <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
+                    Issued − JMC: {inr(apiKpis.jmcBalanceIssuedQty)}
+                  </span>
+                  <span className="font-bold text-orange-700 bg-orange-50 px-2 py-0.5 rounded border border-orange-100">
+                    LOA − JMC: {inr(apiKpis.jmcBalanceLoaQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>LOA Qty</span>
+                      <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Scope</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>Material Issued (MIN)</span>
+                      <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Issued</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.materialIssued)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Issued to Contractors</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                      <span>− JMC Done Qty</span>
+                      <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Certified / Claimed JMC</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-amber-700 mb-1 flex items-center justify-between">
+                      <span>= Balance (Issued − JMC)</span>
+                      <span className="text-[9px] bg-amber-200/80 text-amber-900 px-1.5 py-0.2 rounded font-bold">Site Pending</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-24 bg-amber-200/60 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-amber-800">{inr(apiKpis.jmcBalanceIssuedQty)}</div>
+                        <div className="text-[10px] text-amber-600 font-semibold mt-0.5">Issued − JMC Done</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-orange-50 p-3 rounded-lg border border-orange-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-orange-700 mb-1 flex items-center justify-between">
+                      <span>= Balance (LOA − JMC)</span>
+                      <span className="text-[9px] bg-orange-200/80 text-orange-900 px-1.5 py-0.2 rounded font-bold">LOA Pending</span>
+                    </div>
+                    {kpiLoading ? (
+                      <div className="h-6 w-24 bg-orange-200/60 animate-pulse rounded"></div>
+                    ) : (
+                      <>
+                        <div className="text-base font-extrabold text-orange-800">{inr(apiKpis.jmcBalanceLoaQty)}</div>
+                        <div className="text-[10px] text-orange-600 font-semibold mt-0.5">LOA Qty − JMC Done</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {apiKpis.jmcCircles && apiKpis.jmcCircles.length > 0 && (
+                <div className="mt-3 bg-amber-50/40 p-3 rounded-lg border border-amber-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-amber-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
+                      Circle-Wise JMC Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      Verified against LOA Qty, Material Issue Notes (MIN), and JMC Register
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.jmcCircles.map((c: any, idx: number) => {
+                      const pct = c.issuedQty > 0 ? ((c.jmcQty / c.issuedQty) * 100).toFixed(1) : '0.0';
+                      return (
+                        <div key={idx} className="bg-white border border-amber-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                              <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{pct}% vs MIN</span>
+                            </div>
+                            <div className="space-y-1 text-[11px]">
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>LOA Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Issued Qty (MIN):</span>
+                                <span className="font-semibold text-slate-700">{inr(c.issuedQty || 0)}</span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>JMC Done Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.jmcQty || 0)} <span className="text-[9px] text-slate-400">({c.jmcCount || 0})</span></span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="mt-2 pt-1.5 border-t border-amber-50 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-amber-700">Bal (Issued − JMC):</span>
+                              <span className="text-xs font-extrabold text-amber-900">{inr(c.balanceJmcIssuedQty || 0)}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-orange-700">Bal (LOA − JMC):</span>
+                              <span className="text-xs font-extrabold text-orange-900">{inr(c.balanceJmcLoaQty || 0)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Erection Bill Math & Audit Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-violet-600" /> Erection Bill Math & Audit Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-400">Balance Erection Bill:</span>
+                  <span className="font-bold text-violet-700 bg-violet-50 px-2 py-0.5 rounded border border-violet-100">
+                    JMC − Er 90%: {inr(apiKpis.erectionBalanceJmcQty)}
+                  </span>
+                  <span className="font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-100">
+                    LOA − Er 90%: {inr(apiKpis.erectionBalanceLoaQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>JMC Done Qty</span>
+                      <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Certified Erection Base</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>LOA Qty</span>
+                      <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Scope</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                      <span>− Erection (90%) Qty</span>
+                      <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.erection90Count} Bills</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.erection90Qty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Billed: ₹{cr(apiKpis.erection90Billed)} Cr</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-violet-50 p-3 rounded-lg border border-violet-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-violet-700 mb-1 flex items-center justify-between">
+                      <span>= Bal (JMC − Er 90%)</span>
+                      <span className="text-[9px] bg-violet-200/80 text-violet-900 px-1.5 py-0.2 rounded font-bold">JMC Unbilled</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-violet-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-violet-800">{inr(apiKpis.erectionBalanceJmcQty)}</div>
+                        <div className="text-[10px] text-violet-600 font-semibold mt-0.5">JMC Done − Erection 90%</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-purple-50 p-3 rounded-lg border border-purple-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-purple-700 mb-1 flex items-center justify-between">
+                      <span>= Bal (LOA − Er 90%)</span>
+                      <span className="text-[9px] bg-purple-200/80 text-purple-900 px-1.5 py-0.2 rounded font-bold">LOA Pending</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-purple-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-purple-800">{inr(apiKpis.erectionBalanceLoaQty)}</div>
+                        <div className="text-[10px] text-purple-600 font-semibold mt-0.5">LOA Qty − Erection 90%</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {apiKpis.erectionCircles && apiKpis.erectionCircles.length > 0 && (
+                <div className="mt-3 bg-violet-50/40 p-3 rounded-lg border border-violet-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-violet-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-violet-600" />
+                      Circle-Wise Erection Bill Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      Verified against LOA Qty, JMC Register, and Erection (90%) Invoices
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.erectionCircles.map((c: any, idx: number) => {
+                      const pct = c.jmcQty > 0 ? ((c.erection90Qty / c.jmcQty) * 100).toFixed(1) : '0.0';
+                      return (
+                        <div key={idx} className="bg-white border border-violet-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                              <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">{pct}% vs JMC</span>
+                            </div>
+                            <div className="space-y-1 text-[11px]">
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>LOA Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>JMC Done Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.jmcQty || 0)}</span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Erection (90%) Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.erection90Qty || 0)} <span className="text-[9px] text-slate-400">({c.erection90Count || 0})</span></span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Contractor Bill Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.contractorQty || 0)} <span className="text-[9px] text-slate-400">({c.contractorCount || 0})</span></span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="mt-2 pt-1.5 border-t border-violet-50 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-violet-700">Bal (JMC − Er 90%):</span>
+                              <span className="text-xs font-extrabold text-violet-900">{inr(c.balanceErectionJmcQty || 0)}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-purple-700">Bal (LOA − Er 90%):</span>
+                              <span className="text-xs font-extrabold text-purple-900">{inr(c.balanceErectionLoaQty || 0)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* 30% Retention & 10% Retention Math & Audit Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-fuchsia-600" /> 30% & 10% Retention Math & Audit Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-400">Balance 30% Retention:</span>
+                  <span className="font-bold text-fuchsia-700 bg-fuchsia-50 px-2 py-0.5 rounded border border-fuchsia-100">
+                    60% − 30%: {inr(apiKpis.retention30BalanceQty)}
+                  </span>
+                  <span className="font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded border border-pink-100">
+                    10% Retention: {inr(apiKpis.retention10TotalBalanceQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>Supply (60%) Qty</span>
+                      <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply60Count} Bills</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply60Qty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Base for 30% Release</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
+                      <span>− Supply (30%) Qty</span>
+                      <span className="text-[9px] bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply30Count} Bills</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply30Qty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">30% Already Released</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-fuchsia-50 p-3 rounded-lg border border-fuchsia-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-fuchsia-700 mb-1 flex items-center justify-between">
+                      <span>= Balance 30% Retention</span>
+                      <span className="text-[9px] bg-fuchsia-200/80 text-fuchsia-900 px-1.5 py-0.2 rounded font-bold">60% − 30%</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-fuchsia-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-fuchsia-800">{inr(apiKpis.retention30BalanceQty)}</div>
+                        <div className="text-[10px] text-fuchsia-600 font-semibold mt-0.5">Pending 30% Supply Release</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>Erection (90%) Qty</span>
+                      <span className="text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.erection90Count} Bills</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.erection90Qty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">10% Held Till Handover</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-pink-50 p-3 rounded-lg border border-pink-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-pink-700 mb-1 flex items-center justify-between">
+                      <span>= Balance 10% Retention</span>
+                      <span className="text-[9px] bg-pink-200/80 text-pink-900 px-1.5 py-0.2 rounded font-bold">Handover</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-pink-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-pink-800">{inr(apiKpis.retention10TotalBalanceQty)}</div>
+                        <div className="text-[10px] text-pink-600 font-semibold mt-0.5">Supply 60% + Erection 90%</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {apiKpis.retentionCircles && apiKpis.retentionCircles.length > 0 && (
+                <div className="mt-3 bg-fuchsia-50/40 p-3 rounded-lg border border-fuchsia-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-fuchsia-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-fuchsia-600" />
+                      Circle-Wise 30% & 10% Retention Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      Verified against Client Supply Bills (60% & 30%) and Erection (90%) Invoices
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.retentionCircles.map((c: any, idx: number) => {
+                      const pct = c.supply60Qty > 0 ? ((c.supply30Qty / c.supply60Qty) * 100).toFixed(1) : '0.0';
+                      return (
+                        <div key={idx} className="bg-white border border-fuchsia-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                              <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800">{pct}% 30% Rel.</span>
+                            </div>
+                            <div className="space-y-1 text-[11px]">
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Supply (60%) Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.supply60Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply60Count || 0})</span></span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Supply (30%) Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.supply30Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply30Count || 0})</span></span>
+                              </div>
+                              <div className="flex justify-between items-center text-slate-500">
+                                <span>Erection (90%) Qty:</span>
+                                <span className="font-semibold text-slate-700">{inr(c.erection90Qty || 0)} <span className="text-[9px] text-slate-400">({c.erection90Count || 0})</span></span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="mt-2 pt-1.5 border-t border-fuchsia-50 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-fuchsia-700">Bal 30% (60% − 30%):</span>
+                              <span className="text-xs font-extrabold text-fuchsia-900">{inr(c.balance30RetentionQty || 0)}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-pink-700">Bal 10% Retention:</span>
+                              <span className="text-xs font-extrabold text-pink-900">{inr(c.balance10RetentionQty || 0)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Supply / Short Math & Audit Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-rose-600" /> Supply / Short Math & Audit Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-400">Balance Supply / Short:</span>
+                  <span className="font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-100">
+                    DI − Inward: {inr(apiKpis.supplyShortDiInwardQty)}
+                  </span>
+                  <span className="font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-100">
+                    LOA − Inward: {inr(apiKpis.supplyShortLoaInwardQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">LOA Qty</div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract Supply Scope</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>Total DI Qty</span>
+                      <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diTotalQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Dispatched Material</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                      <span>− Store Inward Qty</span>
+                      <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diInwardCount} Inwards</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diInwardQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Received at Store</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-rose-50 p-3 rounded-lg border border-rose-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-rose-700 mb-1 flex items-center justify-between">
+                      <span>= Short (DI − Inward)</span>
+                      <span className="text-[9px] bg-rose-200/80 text-rose-900 px-1.5 py-0.2 rounded font-bold">DI Short</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-rose-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-rose-800">{inr(apiKpis.supplyShortDiInwardQty)}</div>
+                        <div className="text-[10px] text-rose-600 font-semibold mt-0.5">Dispatched Pending Inward</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-red-50 p-3 rounded-lg border border-red-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-red-700 mb-1 flex items-center justify-between">
+                      <span>= Bal (LOA − Inward)</span>
+                      <span className="text-[9px] bg-red-200/80 text-red-900 px-1.5 py-0.2 rounded font-bold">Supply Pending</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-red-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-red-800">{inr(apiKpis.supplyShortLoaInwardQty)}</div>
+                        <div className="text-[10px] text-red-600 font-semibold mt-0.5">LOA Qty − Store Inward</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {apiKpis.supplyShortCircles && apiKpis.supplyShortCircles.length > 0 && (
+                <div className="mt-3 bg-rose-50/40 p-3 rounded-lg border border-rose-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-rose-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-rose-600" />
+                      Circle-Wise Supply / Short Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      Verified against LOA Qty, Dispatch Instructions, and Store Inward Entries
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.supplyShortCircles.map((c: any, idx: number) => (
+                      <div key={idx} className="bg-white border border-rose-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                            <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">
+                              {c.diQty > 0 ? ((c.inwardQty / c.diQty) * 100).toFixed(1) : '0.0'}% Recv
+                            </span>
+                          </div>
+                          <div className="space-y-1 text-[11px]">
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>LOA Qty:</span>
+                              <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>Total DI Qty:</span>
+                              <span className="font-semibold text-slate-700">{inr(c.diQty || 0)}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>Store Inward Qty:</span>
+                              <span className="font-semibold text-slate-700">{inr(c.inwardQty || 0)}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-2 pt-1.5 border-t border-rose-50 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] uppercase font-bold text-rose-700">Short (DI − Inward):</span>
+                            <span className="text-xs font-extrabold text-rose-900">{inr(c.balanceShortDiInwardQty || 0)}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] uppercase font-bold text-red-700">Bal (LOA − Inward):</span>
+                            <span className="text-xs font-extrabold text-red-900">{inr(c.balanceSupplyLoaInwardQty || 0)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Erection / Saving Math & Audit Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-lime-600" /> Erection / Saving Math & Audit Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-400">Balance Erection / Saving:</span>
+                  <span className="font-bold text-lime-700 bg-lime-50 px-2 py-0.5 rounded border border-lime-100">
+                    LOA − JMC: {inr(apiKpis.erectionSavingLoaQty)}
+                  </span>
+                  <span className="font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded border border-green-100">
+                    BOM − JMC: {inr(apiKpis.erectionSavingBomQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">LOA Qty</div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">BOM Qty</div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.bomTotalQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Surveyed BOM Qty</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                      <span>− JMC Done Qty</span>
+                      <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Executed at Site</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-lime-50 p-3 rounded-lg border border-lime-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-lime-700 mb-1 flex items-center justify-between">
+                      <span>= Saving (LOA − JMC)</span>
+                      <span className="text-[9px] bg-lime-200/80 text-lime-900 px-1.5 py-0.2 rounded font-bold">LOA − JMC</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-lime-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-lime-800">{inr(apiKpis.erectionSavingLoaQty)}</div>
+                        <div className="text-[10px] text-lime-700 font-semibold mt-0.5">LOA Qty − JMC Done</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-green-50 p-3 rounded-lg border border-green-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-green-700 mb-1 flex items-center justify-between">
+                      <span>= Saving (BOM − JMC)</span>
+                      <span className="text-[9px] bg-green-200/80 text-green-900 px-1.5 py-0.2 rounded font-bold">BOM − JMC</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-green-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-green-800">{inr(apiKpis.erectionSavingBomQty)}</div>
+                        <div className="text-[10px] text-green-700 font-semibold mt-0.5">BOM Qty − JMC Done</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {apiKpis.erectionSavingCircles && apiKpis.erectionSavingCircles.length > 0 && (
+                <div className="mt-3 bg-lime-50/40 p-3 rounded-lg border border-lime-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-lime-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-lime-600" />
+                      Circle-Wise Erection / Saving Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      Verified against LOA Qty, BOM Qty, and JMC Executed Qty
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.erectionSavingCircles.map((c: any, idx: number) => (
+                      <div key={idx} className="bg-white border border-lime-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                            <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-lime-100 text-lime-800">
+                              {c.loaQty > 0 ? ((c.jmcQty / c.loaQty) * 100).toFixed(1) : '0.0'}% Done
+                            </span>
+                          </div>
+                          <div className="space-y-1 text-[11px]">
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>LOA Qty:</span>
+                              <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>BOM Qty:</span>
+                              <span className="font-semibold text-slate-700">{inr(c.bomQty || 0)}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>JMC Done Qty:</span>
+                              <span className="font-semibold text-slate-700">{inr(c.jmcQty || 0)}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-2 pt-1.5 border-t border-lime-50 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] uppercase font-bold text-lime-700">Saving (LOA − JMC):</span>
+                            <span className="text-xs font-extrabold text-lime-900">{inr(c.balanceSavingLoaQty || 0)}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] uppercase font-bold text-green-700">Saving (BOM − JMC):</span>
+                            <span className="text-xs font-extrabold text-green-900">{inr(c.balanceSavingBomQty || 0)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Stock in Books & Physical Store Math & Audit Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-sky-600" /> Stock in Books & Physical Store Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-100">
+                    Stock in Books: {inr(apiKpis.stockBooksQty)}
+                  </span>
+                  <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                    Physical In Store: {inr(apiKpis.stockPhysicalQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">Store Inward + Transfer In</div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.totalInwardQty + apiKpis.totalTransferInQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Inward: {inr(apiKpis.totalInwardQty)} + TI: {inr(apiKpis.totalTransferInQty)}</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-rose-700 mb-1">− Issued (MIN) & Transfer Out</div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.materialIssued + apiKpis.totalTransferOutQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">MIN: {inr(apiKpis.materialIssued)} + TO: {inr(apiKpis.totalTransferOutQty)}</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1">+ Contractor Returns</div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.totalReturnsQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Returned to Store</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-sky-50 p-3 rounded-lg border border-sky-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-sky-700 mb-1 flex items-center justify-between">
+                      <span>= Stock in Books</span>
+                      <span className="text-[9px] bg-sky-200/80 text-sky-900 px-1.5 py-0.2 rounded font-bold">Ledger</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-sky-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-sky-800">{inr(apiKpis.stockBooksQty)}</div>
+                        <div className="text-[10px] text-sky-600 font-semibold mt-0.5">Inward + TI − MIN − TO</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                      <span>= Physical In Store</span>
+                      <span className="text-[9px] bg-emerald-200/80 text-emerald-900 px-1.5 py-0.2 rounded font-bold">With Returns</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-emerald-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-emerald-800">{inr(apiKpis.stockPhysicalQty)}</div>
+                        <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">Books + Contractor Returns</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {apiKpis.stockInsuranceCircles && apiKpis.stockInsuranceCircles.length > 0 && (
+                <div className="mt-3 bg-sky-50/40 p-3 rounded-lg border border-sky-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-sky-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
+                      Circle-Wise Stock in Books & Physical Store Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      Verified against Store Inward, Store Transfers, Contractor Issues (MIN), and Returns
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.stockInsuranceCircles.map((c: any, idx: number) => (
+                      <div key={idx} className="bg-white border border-sky-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                            <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">Store</span>
+                          </div>
+                          <div className="space-y-1 text-[11px]">
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>Inward + TI:</span>
+                              <span className="font-semibold text-slate-700">{inr((c.inwardQty || 0) + (c.transferInQty || 0))}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>Issued + TO:</span>
+                              <span className="font-semibold text-slate-700">{inr((c.issuedQty || 0) + (c.transferOutQty || 0))}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>Returns:</span>
+                              <span className="font-semibold text-slate-700">{inr(c.returnedQty || 0)}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-2 pt-1.5 border-t border-sky-50 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] uppercase font-bold text-sky-700">Stock in Books:</span>
+                            <span className="text-xs font-extrabold text-sky-900">{inr(c.balanceStockBooksQty || 0)}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] uppercase font-bold text-emerald-700">Physical In Store:</span>
+                            <span className="text-xs font-extrabold text-emerald-900">{inr(c.balancePhysicalStoreQty || 0)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Insurance Claim / Missing Math & Audit Breakdown */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-red-600" /> Insurance Claim / Missing Math & Audit Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex items-center gap-2">
+                  <span className="font-medium text-slate-400">Total Claim / Missing Qty:</span>
+                  <span className="font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-100">
+                    {inr(apiKpis.insuranceMissingTotalQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">Invoice Short (Inv − Recv)</div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.insuranceInvoiceShortQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Inward Invoice vs Received</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-amber-700 mb-1">In-Transit (TO − TI)</div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.insuranceInTransitQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Transfer Out Pending Receipt</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">Rejected / SRT Qty</div>
+                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.insuranceRejectedSrtQty)}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Marked Rejected / Short</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-red-50 p-3 rounded-lg border border-red-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-red-700 mb-1 flex items-center justify-between">
+                      <span>= Balance Claim / Missing</span>
+                      <span className="text-[9px] bg-red-200/80 text-red-900 px-1.5 py-0.2 rounded font-bold">Audit</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-red-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-red-800">{inr(apiKpis.insuranceMissingTotalQty)}</div>
+                        <div className="text-[10px] text-red-600 font-semibold mt-0.5">Inv Short + Transit + Rejected</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {apiKpis.stockInsuranceCircles && apiKpis.stockInsuranceCircles.length > 0 && (
+                <div className="mt-3 bg-red-50/40 p-3 rounded-lg border border-red-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                    <span className="flex items-center gap-1.5 font-bold text-red-900">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-red-600" />
+                      Circle-Wise Insurance Claim / Missing Reconciliation Ledger
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      Verified against Inward Invoice Shortages, Rejected/SRT, and In-Transit Transfers
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {apiKpis.stockInsuranceCircles.map((c: any, idx: number) => (
+                      <div key={idx} className="bg-white border border-red-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                            <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-red-100 text-red-800">Claim</span>
+                          </div>
+                          <div className="space-y-1 text-[11px]">
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>Invoice Short:</span>
+                              <span className="font-semibold text-slate-700">{inr(c.invoiceShortQty || 0)}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>In-Transit (TO − TI):</span>
+                              <span className="font-semibold text-slate-700">{inr(c.inTransitQty || 0)}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>Rejected / SRT:</span>
+                              <span className="font-semibold text-slate-700">{inr((c.rejectedQty || 0) + (c.srtQty || 0))}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-2 pt-1.5 border-t border-red-50 flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-red-700">Bal Claim / Missing:</span>
+                          <span className="text-xs font-extrabold text-red-900">{inr(c.balanceInsuranceMissingQty || 0)}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* 1. Procurement & PO Balances */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-blue-600" /> Procurement &amp; PO Balances Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+                    PO Qty: {inr(apiKpis.poTotalQty)}
+                  </span>
+                  <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
+                    Bal PO Value: ₹{inr(Math.round(apiKpis.balPoToPiValue))}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-blue-50 p-3 rounded-lg border border-blue-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-blue-700 mb-1">Balance to Order (LOA / BOM − PO)</div>
+                  <div className="text-base font-extrabold text-blue-900">{inr(apiKpis.balToOrderLoaQty)}</div>
+                  <div className="text-[10px] text-blue-600 font-medium mt-0.5">vs BOM: {inr(apiKpis.balToOrderBomQty)}</div>
+                </div>
+                <div className="bg-indigo-50 p-3 rounded-lg border border-indigo-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-indigo-700 mb-1">Balance PO to Dispatch (PO − DI)</div>
+                  <div className="text-base font-extrabold text-indigo-900">{inr(apiKpis.balPoToDiQty)}</div>
+                  <div className="text-[10px] text-indigo-600 font-medium mt-0.5">Pending Vendor DI</div>
+                </div>
+                <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-amber-700 mb-1">Balance PO to Invoice (PO − PI)</div>
+                  <div className="text-base font-extrabold text-amber-900">{inr(apiKpis.balPoToPiQty)}</div>
+                  <div className="text-[10px] text-amber-700 font-medium mt-0.5">Value: ₹{inr(Math.round(apiKpis.balPoToPiValue))}</div>
+                </div>
+                <div className="bg-rose-50 p-3 rounded-lg border border-rose-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-rose-700 mb-1">Balance PI to Inward (PI − Inward)</div>
+                  <div className="text-base font-extrabold text-rose-900">{inr(apiKpis.balPiToInwardQty)}</div>
+                  <div className="text-[10px] text-rose-600 font-medium mt-0.5">Invoiced, pending store inward</div>
+                </div>
+              </div>
+
+              {apiKpis.extendedBalanceCircles && apiKpis.extendedBalanceCircles.length > 0 && (
+                <div className="mt-3 bg-blue-50/40 p-3 rounded-lg border border-blue-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium mb-2">
+                    <span>Circle-wise Procurement &amp; PO Balances:</span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {apiKpis.extendedBalanceCircles.map((c: any) => (
+                      <div key={c.circle} className="bg-white border border-blue-100 rounded-lg p-3 shadow-2xs flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                            <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">PO: {inr(c.poQty)}</span>
+                          </div>
+                          <div className="space-y-1 text-[11px]">
+                            <div className="flex justify-between text-slate-500"><span>To Order (LOA−PO):</span><span className="font-semibold text-slate-700">{inr(c.balToOrderLoaQty)}</span></div>
+                            <div className="flex justify-between text-slate-500"><span>PO − DI Qty:</span><span className="font-semibold text-slate-700">{inr(c.balPoToDiQty)}</span></div>
+                            <div className="flex justify-between text-slate-500"><span>PO − PI Qty:</span><span className="font-semibold text-slate-700">{inr(c.balPoToPiQty)}</span></div>
+                            <div className="flex justify-between text-slate-500"><span>PI − Inward Qty:</span><span className="font-semibold text-rose-700">{inr(c.balPiToInwardQty)}</span></div>
+                          </div>
+                        </div>
+                        <div className="mt-2 pt-1.5 border-t border-blue-50 flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-blue-700">Bal PO Value:</span>
+                          <span className="text-xs font-extrabold text-blue-900">₹{inr(Math.round(c.balPoToPiValue || 0))}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* 2. Work Order, Demand Note & Store Issue Balances */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-teal-600" /> Work Order, Demand Note &amp; Store Issue Balances
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-100">
+                    WO Qty: {inr(apiKpis.woTotalQty)}
+                  </span>
+                  <span className="font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-100">
+                    Demanded: {inr(apiKpis.demandedTotalQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-teal-50 p-3 rounded-lg border border-teal-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-teal-700 mb-1">Balance Scope to Award (LOA − WO)</div>
+                  <div className="text-base font-extrabold text-teal-900">{inr(apiKpis.balScopeToAwardQty)}</div>
+                  <div className="text-[10px] text-teal-600 font-medium mt-0.5">Unassigned to WO</div>
+                </div>
+                <div className="bg-cyan-50 p-3 rounded-lg border border-cyan-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1">Balance WO to Demand (WO − DN)</div>
+                  <div className="text-base font-extrabold text-cyan-900">{inr(apiKpis.balWoToDemandQty)}</div>
+                  <div className="text-[10px] text-cyan-600 font-medium mt-0.5">Remaining to be demanded</div>
+                </div>
+                <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-amber-700 mb-1">Pending Store Issue (DN − Issued)</div>
+                  <div className="text-base font-extrabold text-amber-900">{inr(apiKpis.pendingStoreIssueQty)}</div>
+                  <div className="text-[10px] text-amber-700 font-medium mt-0.5">Approved DN waiting issue</div>
+                </div>
+                <div className="bg-orange-50 p-3 rounded-lg border border-orange-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-orange-700 mb-1">In-Transit Transfer (TO − TI)</div>
+                  <div className="text-base font-extrabold text-orange-900">{inr(apiKpis.inTransitTransferQty)}</div>
+                  <div className="text-[10px] text-orange-600 font-medium mt-0.5">Dispatched, pending receipt</div>
+                </div>
+              </div>
+
+              {apiKpis.extendedBalanceCircles && apiKpis.extendedBalanceCircles.length > 0 && (
+                <div className="mt-3 bg-teal-50/40 p-3 rounded-lg border border-teal-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium mb-2">
+                    <span>Circle-wise Work Order &amp; Demand Balances:</span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {apiKpis.extendedBalanceCircles.map((c: any) => (
+                      <div key={c.circle} className="bg-white border border-teal-100 rounded-lg p-3 shadow-2xs flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                            <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">WO: {inr(c.woQty)}</span>
+                          </div>
+                          <div className="space-y-1 text-[11px]">
+                            <div className="flex justify-between text-slate-500"><span>LOA − WO:</span><span className="font-semibold text-slate-700">{inr(c.balScopeToAwardQty)}</span></div>
+                            <div className="flex justify-between text-slate-500"><span>WO − Demand:</span><span className="font-semibold text-slate-700">{inr(c.balWoToDemandQty)}</span></div>
+                            <div className="flex justify-between text-slate-500"><span>Demand − Issued:</span><span className="font-semibold text-amber-700">{inr(c.pendingStoreIssueQty)}</span></div>
+                          </div>
+                        </div>
+                        <div className="mt-2 pt-1.5 border-t border-teal-50 flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-orange-700">In-Transit:</span>
+                          <span className="text-xs font-extrabold text-orange-900">{inr(c.inTransitTransferQty)}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* 3. Contractor & Billing Balances */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-amber-600" /> Contractor &amp; Billing Balances Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
+                    Bal at Contractor: {inr(apiKpis.contractorStockBalanceQty)}
+                  </span>
+                  <span className="font-bold text-violet-700 bg-violet-50 px-2 py-0.5 rounded border border-violet-100">
+                    WO − Billed: ₹{inr(Math.round(apiKpis.woBalanceContractorValue))}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-amber-700 mb-1">JMC vs Contractor Billed Qty</div>
+                  <div className="text-base font-extrabold text-amber-900">{inr(apiKpis.jmcBalanceContractorQty)}</div>
+                  <div className="text-[10px] text-amber-700 font-medium mt-0.5">Certified JMC unbilled</div>
+                </div>
+                <div className="bg-rose-50 p-3 rounded-lg border border-rose-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-rose-700 mb-1">Contractor Pending vs Approved (₹)</div>
+                  <div className="text-base font-extrabold text-rose-900">₹{inr(Math.round(apiKpis.contractorPendingValue))}</div>
+                  <div className="text-[10px] text-emerald-700 font-medium mt-0.5">Approved: ₹{inr(Math.round(apiKpis.contractorApprovedValue))}</div>
+                </div>
+                <div className="bg-violet-50 p-3 rounded-lg border border-violet-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-violet-700 mb-1">WO Value − Contractor Billed</div>
+                  <div className="text-base font-extrabold text-violet-900">₹{inr(Math.round(apiKpis.woBalanceContractorValue))}</div>
+                  <div className="text-[10px] text-violet-600 font-medium mt-0.5">vs Client Er.: ₹{inr(Math.round(apiKpis.contractorVsClientErectionValue))}</div>
+                </div>
+                <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1">Balance at Contractor (Stock)</div>
+                  <div className="text-base font-extrabold text-emerald-900">{inr(apiKpis.contractorStockBalanceQty)}</div>
+                  <div className="text-[10px] text-emerald-600 font-medium mt-0.5">Issued − JMC − WIP − Ret</div>
+                </div>
+              </div>
+
+              {apiKpis.extendedBalanceCircles && apiKpis.extendedBalanceCircles.length > 0 && (
+                <div className="mt-3 bg-amber-50/40 p-3 rounded-lg border border-amber-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium mb-2">
+                    <span>Circle-wise Contractor Stock &amp; Billing Balances:</span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {apiKpis.extendedBalanceCircles.map((c: any) => (
+                      <div key={c.circle} className="bg-white border border-amber-100 rounded-lg p-3 shadow-2xs flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                            <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Issued: {inr(c.issuedQty)}</span>
+                          </div>
+                          <div className="space-y-1 text-[11px]">
+                            <div className="flex justify-between text-slate-500"><span>JMC − Billed Qty:</span><span className="font-semibold text-slate-700">{inr(c.jmcBalanceContractorQty)}</span></div>
+                            <div className="flex justify-between text-slate-500"><span>WIP + Returned:</span><span className="font-semibold text-slate-700">{inr(c.wipQty + c.returnedQty)}</span></div>
+                            <div className="flex justify-between text-slate-500"><span>Contractor Billed:</span><span className="font-semibold text-slate-700">₹{inr(Math.round(c.contractorBilledValue || 0))}</span></div>
+                          </div>
+                        </div>
+                        <div className="mt-2 pt-1.5 border-t border-amber-50 flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-emerald-700">Bal at Contractor:</span>
+                          <span className="text-xs font-extrabold text-emerald-900">{inr(c.contractorStockBalanceQty)}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* 4. Client Billing Value (₹) Balances */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-fuchsia-600" /> Client Billing Value (₹) Balances Breakdown
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-fuchsia-700 bg-fuchsia-50 px-2 py-0.5 rounded border border-fuchsia-100">
+                    Total Billed: ₹{inr(Math.round(apiKpis.totalClientBilledValue))}
+                  </span>
+                  <span className="font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded border border-pink-100">
+                    Bal vs LOA: ₹{inr(Math.round(apiKpis.balLoaToClientValue))}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+                <div className="bg-slate-100 p-3 rounded-lg border border-slate-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-slate-600 mb-1">Total LOA Value (₹)</div>
+                  <div className="text-base font-extrabold text-slate-900">₹{inr(Math.round(apiKpis.totalLoaValue))}</div>
+                  <div className="text-[10px] text-slate-500 font-medium mt-0.5">Supply LOA Scope</div>
+                </div>
+                <div className="bg-cyan-50 p-3 rounded-lg border border-cyan-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1">Total Billed (Supply + Er.)</div>
+                  <div className="text-base font-extrabold text-cyan-900">₹{inr(Math.round(apiKpis.totalClientBilledValue))}</div>
+                  <div className="text-[10px] text-cyan-600 font-medium mt-0.5">Sup: ₹{inr(Math.round(apiKpis.supplyBilledValue))} | Er: ₹{inr(Math.round(apiKpis.erectionBilledValue))}</div>
+                </div>
+                <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1">Approved vs Pending (₹)</div>
+                  <div className="text-base font-extrabold text-emerald-900">₹{inr(Math.round(apiKpis.totalClientApprovedValue))}</div>
+                  <div className="text-[10px] text-rose-600 font-medium mt-0.5">Pending/Draft: ₹{inr(Math.round(apiKpis.totalClientPendingValue))}</div>
+                </div>
+                <div className="bg-fuchsia-50 p-3 rounded-lg border border-fuchsia-200 shadow-2xs">
+                  <div className="text-[10px] uppercase font-bold text-fuchsia-700 mb-1">Balance LOA Value (₹)</div>
+                  <div className="text-base font-extrabold text-fuchsia-900">₹{inr(Math.round(apiKpis.balLoaToClientValue))}</div>
+                  <div className="text-[10px] text-fuchsia-600 font-medium mt-0.5">LOA Value − Total Billed</div>
+                </div>
+              </div>
+
+              {apiKpis.extendedBalanceCircles && apiKpis.extendedBalanceCircles.length > 0 && (
+                <div className="mt-3 bg-fuchsia-50/40 p-3 rounded-lg border border-fuchsia-100/60 w-full text-left">
+                  <p className="text-[11px] text-slate-600 font-medium mb-2">
+                    <span>Circle-wise Client Billing Value (₹) Balances:</span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {apiKpis.extendedBalanceCircles.map((c: any) => (
+                      <div key={c.circle} className="bg-white border border-fuchsia-100 rounded-lg p-3 shadow-2xs flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                            <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800">₹{inr(Math.round(c.clientTotalBilledValue || 0))}</span>
+                          </div>
+                          <div className="space-y-1 text-[11px]">
+                            <div className="flex justify-between text-slate-500"><span>LOA Value:</span><span className="font-semibold text-slate-700">₹{inr(Math.round(c.loaValue || 0))}</span></div>
+                            <div className="flex justify-between text-slate-500"><span>Supply Billed:</span><span className="font-semibold text-cyan-700">₹{inr(Math.round(c.clientSupplyBilledValue || 0))}</span></div>
+                            <div className="flex justify-between text-slate-500"><span>Erection Billed:</span><span className="font-semibold text-violet-700">₹{inr(Math.round(c.clientErectionBilledValue || 0))}</span></div>
+                          </div>
+                        </div>
+                        <div className="mt-2 pt-1.5 border-t border-fuchsia-50 flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-fuchsia-700">Bal vs LOA:</span>
+                          <span className="text-xs font-extrabold text-fuchsia-900">₹{inr(Math.round(c.balLoaToClientValue || 0))}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          </>
         )}
 
         {/* Modules Hub */}
@@ -3479,8 +3806,8 @@ export default function OperationsHub() {
           <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 mb-3">Quick Views</div>
           <div className="flex flex-wrap gap-2 mb-6 pb-6 border-b border-slate-100">
             {VIEWS.map(v => (
-              <button 
-                key={v.id} 
+              <button
+                key={v.id}
                 onClick={() => applyView(v.id)}
                 className={`px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${view === v.id ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
               >
@@ -3491,7 +3818,7 @@ export default function OperationsHub() {
 
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
             <div className="flex items-center gap-3">
-              <button 
+              <button
                 onClick={() => setShowModules(!showModules)}
                 className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
                 title={showModules ? 'Hide modules' : 'Show modules'}
@@ -3520,103 +3847,103 @@ export default function OperationsHub() {
 
           {showModules && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-            {MODS.map(m => {
-              const subs = SUBS.filter(s => s.m === m.id);
-              const onCount = subs.filter(s => sel.has(s.id)).length;
-              const isOn = onCount > 0;
-              const theme = getColor(m.color);
-              
-              let meta = '';
-              if (m.id === 'm1') meta = `${apiKpis.poPending + apiKpis.poCleared} POs • ₹${cr(apiKpis.val)} Cr`;
-              if (m.id === 'm2') meta = `${new Set(filteredItems.map(i => i.circle)).size} depots • ${inr(apiKpis.availableStock)} stock`;
-              if (m.id === 'm3') meta = `${apiKpis.woCount} WOs • ₹${cr(apiKpis.totalWoValue)} Cr execution`;
-              if (m.id === 'm4') meta = `₹${cr(apiKpis.supplyBilled + apiKpis.erectionBilled)} Cr billed`;
+              {MODS.map(m => {
+                const subs = SUBS.filter(s => s.m === m.id);
+                const onCount = subs.filter(s => sel.has(s.id)).length;
+                const isOn = onCount > 0;
+                const theme = getColor(m.color);
 
-              return (
-                <div key={m.id} className={`flex flex-col border rounded-xl overflow-hidden transition-all ${isOn ? `${theme.border} ring-1 ring-${m.color}-500/20` : 'border-slate-200 bg-white'}`}>
-                  <button onClick={() => handleModClick(m.id)} className={`w-full text-left p-3 focus:outline-none ${theme.bg}`}>
-                    <div className="flex justify-between items-center mb-2">
-                      <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold ${theme.active}`}>{m.n}</span>
-                      <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.text}`}>{onCount ? `${onCount}/${subs.length} Active` : 'Inactive'}</span>
+                let meta = '';
+                if (m.id === 'm1') meta = `${apiKpis.poPending + apiKpis.poCleared} POs • ₹${cr(apiKpis.val)} Cr`;
+                if (m.id === 'm2') meta = `${new Set(filteredItems.map(i => i.circle)).size} depots • ${inr(apiKpis.availableStock)} stock`;
+                if (m.id === 'm3') meta = `${apiKpis.woCount} WOs • ₹${cr(apiKpis.totalWoValue)} Cr execution`;
+                if (m.id === 'm4') meta = `₹${cr(apiKpis.supplyBilled + apiKpis.erectionBilled)} Cr billed`;
+
+                return (
+                  <div key={m.id} className={`flex flex-col border rounded-xl overflow-hidden transition-all ${isOn ? `${theme.border} ring-1 ring-${m.color}-500/20` : 'border-slate-200 bg-white'}`}>
+                    <button onClick={() => handleModClick(m.id)} className={`w-full text-left p-3 focus:outline-none ${theme.bg}`}>
+                      <div className="flex justify-between items-center mb-2">
+                        <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold ${theme.active}`}>{m.n}</span>
+                        <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.text}`}>{onCount ? `${onCount}/${subs.length} Active` : 'Inactive'}</span>
+                      </div>
+                      <h3 className="font-bold text-slate-800 text-sm leading-tight">{m.name}</h3>
+                      <p className="text-[11px] text-slate-500 font-medium mt-1">{meta}</p>
+                    </button>
+                    <div className="p-2 flex flex-col gap-1 bg-white">
+                      {subs.map(s => {
+                        const isSubOn = sel.has(s.id);
+                        return (
+                          <button key={s.id} onClick={() => handleSubClick(s.id)} className={`flex items-center justify-between w-full p-2 text-left text-xs font-bold rounded-lg transition-colors ${isSubOn ? theme.active : 'hover:bg-slate-50 text-slate-700'}`}>
+                            <span>{s.name}</span>
+                            <span className={`min-w-[20px] h-5 rounded-full flex items-center justify-center text-[10px] px-1.5 ${isSubOn ? 'bg-white/20 text-white' : theme.bg + ' ' + theme.text}`}>
+                              {apiKpis.workflow?.[s.id === 'cbill' || s.id === 'kbill' ? 'billing' : s.id]?.total ?? filteredItems.filter(i => i.d[s.id]).length}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <h3 className="font-bold text-slate-800 text-sm leading-tight">{m.name}</h3>
-                    <p className="text-[11px] text-slate-500 font-medium mt-1">{meta}</p>
-                  </button>
-                  <div className="p-2 flex flex-col gap-1 bg-white">
-                    {subs.map(s => {
-                      const isSubOn = sel.has(s.id);
-                      return (
-                        <button key={s.id} onClick={() => handleSubClick(s.id)} className={`flex items-center justify-between w-full p-2 text-left text-xs font-bold rounded-lg transition-colors ${isSubOn ? theme.active : 'hover:bg-slate-50 text-slate-700'}`}>
-                          <span>{s.name}</span>
-                          <span className={`min-w-[20px] h-5 rounded-full flex items-center justify-center text-[10px] px-1.5 ${isSubOn ? 'bg-white/20 text-white' : theme.bg + ' ' + theme.text}`}>
-                            {apiKpis.workflow?.[s.id === 'cbill' || s.id === 'kbill' ? 'billing' : s.id]?.total ?? filteredItems.filter(i => i.d[s.id]).length}
-                          </span>
-                        </button>
-                      );
-                    })}
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
           )}
 
           <div className="mt-8 pt-8 border-t border-slate-100">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
               <div className="flex items-center gap-3">
-              <button 
-                onClick={() => setShowMis(!showMis)}
-                className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
-                title={showMis ? 'Hide MIS' : 'Show MIS'}
-              >
-                {showMis ? (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 15l7-7 7 7"></path></svg>
-                ) : (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                )}
-              </button>
-              <div>
-                <h1 className="text-xl font-bold text-slate-800 tracking-tight cursor-pointer" onClick={() => setShowMis(!showMis)}>MIS Summary Modules</h1>
-                <p className="text-sm text-slate-500 mt-1">Select Store or Contractor MIS topics to view in the Live Ledger.</p>
+                <button
+                  onClick={() => setShowMis(!showMis)}
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
+                  title={showMis ? 'Hide MIS' : 'Show MIS'}
+                >
+                  {showMis ? (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 15l7-7 7 7"></path></svg>
+                  ) : (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                  )}
+                </button>
+                <div>
+                  <h1 className="text-xl font-bold text-slate-800 tracking-tight cursor-pointer" onClick={() => setShowMis(!showMis)}>MIS Summary Modules</h1>
+                  <p className="text-sm text-slate-500 mt-1">Select Store or Contractor MIS topics to view in the Live Ledger.</p>
+                </div>
               </div>
             </div>
-          </div>
 
-          {showMis && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-            {MODS_MIS.map(m => {
-              const subs = SUBS.filter(s => s.m === m.id);
-              const onCount = subs.filter(s => sel.has(s.id)).length;
-              const isOn = onCount > 0;
-              const theme = getColor(m.color);
-              
-              return (
-                <div key={m.id} className={`flex flex-col border rounded-xl overflow-hidden transition-all ${isOn ? `${theme.border} ring-1 ring-${m.color}-500/20` : 'border-slate-200 bg-white'}`}>
-                  <button onClick={() => handleModClick(m.id)} className={`w-full text-left p-3 focus:outline-none ${theme.bg}`}>
-                    <div className="flex justify-between items-center mb-2">
-                      <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold ${theme.active}`}>{m.n}</span>
-                      <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.text}`}>{onCount ? `${onCount}/${subs.length} Active` : 'Inactive'}</span>
+            {showMis && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+                {MODS_MIS.map(m => {
+                  const subs = SUBS.filter(s => s.m === m.id);
+                  const onCount = subs.filter(s => sel.has(s.id)).length;
+                  const isOn = onCount > 0;
+                  const theme = getColor(m.color);
+
+                  return (
+                    <div key={m.id} className={`flex flex-col border rounded-xl overflow-hidden transition-all ${isOn ? `${theme.border} ring-1 ring-${m.color}-500/20` : 'border-slate-200 bg-white'}`}>
+                      <button onClick={() => handleModClick(m.id)} className={`w-full text-left p-3 focus:outline-none ${theme.bg}`}>
+                        <div className="flex justify-between items-center mb-2">
+                          <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold ${theme.active}`}>{m.n}</span>
+                          <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.text}`}>{onCount ? `${onCount}/${subs.length} Active` : 'Inactive'}</span>
+                        </div>
+                        <h3 className="font-bold text-slate-800 text-sm leading-tight">{m.name}</h3>
+                      </button>
+                      <div className="p-2 flex flex-col gap-1 bg-white">
+                        {subs.map(s => {
+                          const isSubOn = sel.has(s.id);
+                          return (
+                            <button key={s.id} onClick={() => handleSubClick(s.id)} className={`flex items-center justify-between w-full p-2 text-left text-xs font-bold rounded-lg transition-colors ${isSubOn ? theme.active : 'hover:bg-slate-50 text-slate-700'}`}>
+                              <span>{s.name}</span>
+                              <span className={`min-w-[20px] h-5 rounded-full flex items-center justify-center text-[10px] px-1.5 ${isSubOn ? 'bg-white/20 text-white' : theme.bg + ' ' + theme.text}`}>
+                                {apiKpis.workflow?.[s.id === 'cbill' || s.id === 'kbill' ? 'billing' : s.id]?.total ?? filteredItems.filter(i => i.d[s.id]).length}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <h3 className="font-bold text-slate-800 text-sm leading-tight">{m.name}</h3>
-                  </button>
-                  <div className="p-2 flex flex-col gap-1 bg-white">
-                    {subs.map(s => {
-                      const isSubOn = sel.has(s.id);
-                      return (
-                        <button key={s.id} onClick={() => handleSubClick(s.id)} className={`flex items-center justify-between w-full p-2 text-left text-xs font-bold rounded-lg transition-colors ${isSubOn ? theme.active : 'hover:bg-slate-50 text-slate-700'}`}>
-                          <span>{s.name}</span>
-                          <span className={`min-w-[20px] h-5 rounded-full flex items-center justify-center text-[10px] px-1.5 ${isSubOn ? 'bg-white/20 text-white' : theme.bg + ' ' + theme.text}`}>
-                            {apiKpis.workflow?.[s.id === 'cbill' || s.id === 'kbill' ? 'billing' : s.id]?.total ?? filteredItems.filter(i => i.d[s.id]).length}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          )}
+                  );
+                })}
+              </div>
+            )}
           </div>
         </section>
 
@@ -3624,7 +3951,7 @@ export default function OperationsHub() {
         {/* Live Ledger Table & Filters */}
         <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
           <div className="p-4 md:p-5 border-b border-slate-100 flex flex-col space-y-4 bg-slate-50/50">
-            
+
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900 tracking-tight">{selSubs.length === 1 ? selSubs[0].name + ' Directory' : 'Combined Live Ledger'}</h3>
@@ -3640,7 +3967,7 @@ export default function OperationsHub() {
                   <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : ''}`} />
                   {isRefreshing ? 'Refreshing...' : 'Live Sync'}
                 </button>
-                <button 
+                <button
                   onClick={() => { setF({ circle: 'All', subCircle: 'All', pkg: 'All', contractor: 'All', code: 'All', name: '', date: 'all', status: 'all' }); setQ(''); setPage(1); }}
                   className="px-2.5 py-1 text-slate-600 hover:text-slate-900 border border-slate-200 rounded text-xs font-semibold bg-white flex items-center gap-1 shadow-2xs hover:bg-slate-50 transition-colors"
                 >
@@ -3655,7 +3982,7 @@ export default function OperationsHub() {
                 <h2 className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
                   <SlidersHorizontal className="w-3.5 h-3.5" /> Global Telemetry Filters
                 </h2>
-                <button 
+                <button
                   onClick={() => { setF({ circle: 'All', subCircle: 'All', pkg: 'All', contractor: 'All', code: 'All', name: '', date: 'all', status: 'all' }); setQ(''); setPage(1); }}
                   className="text-indigo-600 text-[11px] font-bold hover:text-indigo-700 uppercase tracking-wider"
                 >
@@ -3664,38 +3991,38 @@ export default function OperationsHub() {
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
                 <label className="flex flex-col gap-1.5"><span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Package</span>
-                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.pkg} onChange={e => setF({...f, pkg: e.target.value})}>
+                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.pkg} onChange={e => setF({ ...f, pkg: e.target.value })}>
                     {pkgs.map(c => <option key={c}>{c}</option>)}
                   </select>
                 </label>
                 <label className="flex flex-col gap-1.5"><span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Circle</span>
-                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.circle} onChange={e => setF({...f, circle: e.target.value, subCircle: 'All'})}>
+                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.circle} onChange={e => setF({ ...f, circle: e.target.value, subCircle: 'All' })}>
                     {circles.map(c => <option key={c}>{c}</option>)}
                   </select>
                 </label>
                 <label className="flex flex-col gap-1.5"><span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Contractor</span>
-                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.contractor} onChange={e => { setF({...f, contractor: e.target.value}); setPage(1); }}>
+                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.contractor} onChange={e => { setF({ ...f, contractor: e.target.value }); setPage(1); }}>
                     <option value="All">All Contractors</option>
                     {contractors.filter(c => c !== 'All').map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </label>
                 {f.circle === 'Solan' && (
                   <label className="flex flex-col gap-1.5"><span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Sub-Circle</span>
-                    <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.subCircle} onChange={e => setF({...f, subCircle: e.target.value})}>
+                    <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.subCircle} onChange={e => setF({ ...f, subCircle: e.target.value })}>
                       {subcircles.map(c => <option key={c}>{c}</option>)}
                     </select>
                   </label>
                 )}
                 <label className="flex flex-col gap-1.5"><span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Temp Code</span>
-                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.code} onChange={e => setF({...f, code: e.target.value})}>
+                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.code} onChange={e => setF({ ...f, code: e.target.value })}>
                     {codes.map(c => <option key={c}>{c}</option>)}
                   </select>
                 </label>
                 <label className="flex flex-col gap-1.5"><span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Item Name</span>
-                  <input type="search" placeholder="Search..." className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.name} onChange={e => setF({...f, name: e.target.value})} />
+                  <input type="search" placeholder="Search..." className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
                 </label>
                 <label className="flex flex-col gap-1.5"><span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Date Range</span>
-                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.date} onChange={e => setF({...f, date: e.target.value})}>
+                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.date} onChange={e => setF({ ...f, date: e.target.value })}>
                     <option value="all">All Time</option>
                     <option value="30">Last 30 Days</option>
                     <option value="90">Last 90 Days</option>
@@ -3703,7 +4030,7 @@ export default function OperationsHub() {
                   </select>
                 </label>
                 <label className="flex flex-col gap-1.5"><span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">PO Status</span>
-                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.status} onChange={e => setF({...f, status: e.target.value})}>
+                  <select className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" value={f.status} onChange={e => setF({ ...f, status: e.target.value })}>
                     <option value="all">All</option>
                     <option>Approved</option>
                     <option>Cleared</option>
@@ -3714,10 +4041,10 @@ export default function OperationsHub() {
             </div>
 
           </div>
-          
+
           {alert && (
             <div className="bg-amber-50 border-b border-amber-100 px-4 py-2.5 flex items-center justify-between">
-              <span className="text-xs font-bold text-amber-700 flex items-center gap-2"><AlertTriangle className="w-4 h-4"/> Showing alert filter: {ALERTS.find(x => x.id === alert)?.label} ({sortedRows.length})</span>
+              <span className="text-xs font-bold text-amber-700 flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> Showing alert filter: {ALERTS.find(x => x.id === alert)?.label} ({sortedRows.length})</span>
               <button onClick={() => { setAlert(null); setPage(1); }} className="text-xs font-bold text-amber-700 hover:underline">Clear alert filter</button>
             </div>
           )}
@@ -3768,15 +4095,15 @@ export default function OperationsHub() {
               </div>
 
               <div className="flex items-center gap-2">
-                <button 
-                  onClick={() => exportToCSV(selectedItemsList, 'operations-ledger-selected.csv')} 
+                <button
+                  onClick={() => exportToCSV(selectedItemsList, 'operations-ledger-selected.csv')}
                   className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-lg flex items-center gap-1.5 transition-colors shadow-xs"
                 >
                   <Download className="w-3.5 h-3.5" /> Export Selected ({selectedTotals.count})
                 </button>
-                <button 
-                  onClick={handleClearSelection} 
-                  className="p-1 text-slate-400 hover:text-white rounded-md hover:bg-white/10 transition-colors" 
+                <button
+                  onClick={handleClearSelection}
+                  className="p-1 text-slate-400 hover:text-white rounded-md hover:bg-white/10 transition-colors"
                   title="Clear selection"
                 >
                   <X className="w-4 h-4" />
@@ -3803,14 +4130,14 @@ export default function OperationsHub() {
 
               {/* Segmented View Mode (Item vs Activity) */}
               <div className="flex bg-slate-200 p-0.5 rounded border border-slate-300 ml-1">
-                <button 
-                  onClick={() => setViewType('item')} 
+                <button
+                  onClick={() => setViewType('item')}
                   className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${viewType === 'item' ? 'bg-white shadow-2xs text-slate-900 font-bold' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   Item-wise
                 </button>
-                <button 
-                  onClick={() => setViewType('activity')} 
+                <button
+                  onClick={() => setViewType('activity')}
                   className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${viewType === 'activity' ? 'bg-white shadow-2xs text-slate-900 font-bold' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   Activity-wise
@@ -3823,12 +4150,12 @@ export default function OperationsHub() {
               {/* Quick Search */}
               <div className="relative w-44 sm:w-56">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input 
-                  type="search" 
-                  placeholder="Filter ledger..." 
-                  className="w-full h-7 pl-8 pr-6 rounded border border-slate-300 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500" 
-                  value={q} 
-                  onChange={e => { setQ(e.target.value); setPage(1); }} 
+                <input
+                  type="search"
+                  placeholder="Filter ledger..."
+                  className="w-full h-7 pl-8 pr-6 rounded border border-slate-300 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                  value={q}
+                  onChange={e => { setQ(e.target.value); setPage(1); }}
                 />
                 {q && (
                   <button onClick={() => setQ('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5">
@@ -3839,15 +4166,15 @@ export default function OperationsHub() {
 
               {/* SAP Density Switcher */}
               <div className="flex items-center bg-white border border-slate-300 rounded overflow-hidden shadow-2xs">
-                <button 
-                  onClick={() => setDensity('compact')} 
+                <button
+                  onClick={() => setDensity('compact')}
                   className={`px-2 py-1 text-[11px] font-semibold flex items-center gap-1 transition-colors ${density === 'compact' ? 'bg-slate-800 text-white font-bold' : 'text-slate-600 hover:bg-slate-100'}`}
                   title="High Density (SAP ALV Compact Grid)"
                 >
                   Compact
                 </button>
-                <button 
-                  onClick={() => setDensity('standard')} 
+                <button
+                  onClick={() => setDensity('standard')}
                   className={`px-2 py-1 text-[11px] font-semibold flex items-center gap-1 transition-colors ${density === 'standard' ? 'bg-slate-800 text-white font-bold' : 'text-slate-600 hover:bg-slate-100'}`}
                   title="Standard Density"
                 >
@@ -3856,8 +4183,8 @@ export default function OperationsHub() {
               </div>
 
               {/* SAP Grand Totals Toggle */}
-              <button 
-                onClick={() => setShowTotalsRow(prev => !prev)} 
+              <button
+                onClick={() => setShowTotalsRow(prev => !prev)}
                 className={`h-7 px-2 border rounded text-xs font-semibold flex items-center gap-1 transition-colors shadow-2xs ${showTotalsRow ? 'bg-blue-50 border-blue-300 text-blue-700 font-bold' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'}`}
                 title={showTotalsRow ? 'Hide Grand Totals (Σ Row)' : 'Show Grand Totals (Σ Row)'}
               >
@@ -3866,12 +4193,12 @@ export default function OperationsHub() {
 
               {/* SAP Column Chooser (Personalization) */}
               <div className="relative">
-                <button 
-                  onClick={() => setShowColumnChooser(prev => !prev)} 
+                <button
+                  onClick={() => setShowColumnChooser(prev => !prev)}
                   className={`h-7 px-2 border rounded text-xs font-semibold flex items-center gap-1 transition-colors shadow-2xs ${showColumnChooser ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}`}
                   title="Personalize Columns"
                 >
-                  <Columns className="w-3.5 h-3.5" /> 
+                  <Columns className="w-3.5 h-3.5" />
                   <span>Columns ({curCols.filter(c => c.type !== 'checkbox').length})</span>
                 </button>
 
@@ -3891,9 +4218,9 @@ export default function OperationsHub() {
 
                       <div className="relative">
                         <Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <input 
-                          type="text" 
-                          placeholder="Find column..." 
+                        <input
+                          type="text"
+                          placeholder="Find column..."
                           className="w-full h-7 pl-7 pr-2 rounded border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
                           value={columnSearch}
                           onChange={e => setColumnSearch(e.target.value)}
@@ -3908,9 +4235,9 @@ export default function OperationsHub() {
                             return (
                               <label key={col.id} className="flex items-center justify-between py-1.5 px-1 hover:bg-slate-50 rounded cursor-pointer select-none">
                                 <div className="flex items-center gap-2 min-w-0 pr-2">
-                                  <input 
-                                    type="checkbox" 
-                                    checked={isVisible} 
+                                  <input
+                                    type="checkbox"
+                                    checked={isVisible}
                                     onChange={() => toggleColumnVisibility(col.id)}
                                     className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
                                   />
@@ -3925,14 +4252,14 @@ export default function OperationsHub() {
                       </div>
 
                       <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs font-semibold">
-                        <button 
-                          onClick={showAllColumns} 
+                        <button
+                          onClick={showAllColumns}
                           className="text-blue-600 hover:text-blue-800 transition-colors"
                         >
                           Show All
                         </button>
-                        <button 
-                          onClick={resetColumnsToDefault} 
+                        <button
+                          onClick={resetColumnsToDefault}
                           className="text-slate-500 hover:text-slate-700 transition-colors"
                         >
                           Reset Default
@@ -3945,8 +4272,8 @@ export default function OperationsHub() {
 
               {/* Reset Column Widths */}
               {Object.keys(colWidths).length > 0 && (
-                <button 
-                  onClick={() => setColWidths({})} 
+                <button
+                  onClick={() => setColWidths({})}
                   className="h-7 px-2 border border-slate-300 bg-white rounded text-xs text-slate-600 hover:bg-slate-100 flex items-center gap-1 shadow-2xs"
                   title="Reset column widths to auto"
                 >
@@ -3955,12 +4282,12 @@ export default function OperationsHub() {
               )}
 
               {/* Export to CSV/Excel */}
-              <button 
+              <button
                 onClick={() => exportToCSV(selectedIds.size > 0 ? selectedItemsList : sortedRows, selectedIds.size > 0 ? 'operations-ledger-selected.csv' : 'operations-ledger-all.csv')}
                 className="h-7 px-2.5 border border-slate-300 bg-white rounded text-xs font-bold text-slate-800 hover:bg-slate-100 flex items-center gap-1.5 shadow-2xs transition-colors"
                 title={selectedIds.size > 0 ? `Export ${selectedIds.size} selected items` : "Export all filtered items"}
               >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" /> 
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
                 <span>{selectedIds.size > 0 ? `Export (${selectedIds.size})` : 'Export'}</span>
               </button>
             </div>
@@ -3972,16 +4299,16 @@ export default function OperationsHub() {
                 {/* Group Header */}
                 <tr className="h-7 min-h-[28px] max-h-[28px]">
                   {curCols.filter(c => c.isSticky).length > 0 && (
-                    <th 
-                      colSpan={curCols.filter(c => c.isSticky).length} 
+                    <th
+                      colSpan={curCols.filter(c => c.isSticky).length}
                       className="sticky left-0 top-0 z-40 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-800 bg-slate-200 border-r-2 border-slate-400 border-b border-slate-300 shadow-xs h-7 leading-tight"
                     >
                       Item Master & Target
                     </th>
                   )}
                   {curCols.filter(c => !c.isSticky && c.sp === null).length > 0 && (
-                    <th 
-                      colSpan={curCols.filter(c => !c.isSticky && c.sp === null).length} 
+                    <th
+                      colSpan={curCols.filter(c => !c.isSticky && c.sp === null).length}
                       className="sticky top-0 z-20 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-700 bg-slate-100 border-r border-slate-300 border-b border-slate-300 h-7 leading-tight"
                     >
                       General Info
@@ -4007,79 +4334,77 @@ export default function OperationsHub() {
                     const stickyLeft = getStickyLeft(c);
                     const isStickyCol = c.isSticky;
                     return (
-                    <th 
-                      key={c.id} 
-                      className={`sticky top-[28px] border-r border-slate-300 border-b border-slate-300 bg-[#f1f5f9] hover:bg-[#e2e8f0] transition-colors group ${isStickyCol ? 'z-35' : 'z-25'} ${c.id === 'bom' ? 'border-r-2 border-slate-400' : ''} ${c.type === 'money' || c.type === 'qty' || c.type === 'stock' || c.type === 'pct' ? 'text-right' : ''} ${c.id === 'select' || c.id === 'sr' ? 'text-center' : ''}`}
-                      style={{ 
-                        width: colW,
-                        minWidth: colW,
-                        maxWidth: colW,
-                        padding: c.type === 'checkbox' ? '0' : (colWidths[c.id] !== undefined && colWidths[c.id] < 10 ? '0' : (isCompact ? '6px 8px' : '10px 12px')),
-                        left: isStickyCol && stickyLeft !== undefined ? stickyLeft : undefined
-                      }}
-                    >
-                      {c.type === 'checkbox' ? (
-                        <div className="flex items-center justify-center w-full h-full">
-                          <input 
-                            type="checkbox"
-                            aria-label="Select all on this page"
-                            className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
-                            checked={isAllPageSelected}
-                            ref={el => {
-                              if (el) el.indeterminate = isSomePageSelected && !isAllPageSelected;
-                            }}
-                            onChange={toggleSelectAllPage}
-                          />
-                        </div>
-                      ) : (
-                        <div className={`flex items-center gap-1 overflow-hidden ${c.type === 'money' || c.type === 'qty' || c.type === 'stock' || c.type === 'pct' ? 'justify-end' : ''}`}>
-                          <div className="flex-1 min-w-0 cursor-pointer truncate select-none" onClick={() => { setSort({ id: c.id, dir: sort?.id === c.id ? -sort.dir : 1 }); setPage(1); }}>
-                            {c.label}
-                            {sort?.id === c.id && (sort.dir === 1 ? ' ↑' : ' ↓')}
+                      <th
+                        key={c.id}
+                        className={`sticky top-[28px] border-r border-slate-300 border-b border-slate-300 bg-[#f1f5f9] hover:bg-[#e2e8f0] transition-colors group ${isStickyCol ? 'z-35' : 'z-25'} ${c.id === 'bom' ? 'border-r-2 border-slate-400' : ''} ${c.type === 'money' || c.type === 'qty' || c.type === 'stock' || c.type === 'pct' ? 'text-right' : ''} ${c.id === 'select' || c.id === 'sr' ? 'text-center' : ''}`}
+                        style={{
+                          width: colW,
+                          minWidth: colW,
+                          maxWidth: colW,
+                          padding: c.type === 'checkbox' ? '0' : (colWidths[c.id] !== undefined && colWidths[c.id] < 10 ? '0' : (isCompact ? '6px 8px' : '10px 12px')),
+                          left: isStickyCol && stickyLeft !== undefined ? stickyLeft : undefined
+                        }}
+                      >
+                        {c.type === 'checkbox' ? (
+                          <div className="flex items-center justify-center w-full h-full">
+                            <input
+                              type="checkbox"
+                              aria-label="Select all on this page"
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
+                              checked={isAllPageSelected}
+                              ref={el => {
+                                if (el) el.indeterminate = isSomePageSelected && !isAllPageSelected;
+                              }}
+                              onChange={toggleSelectAllPage}
+                            />
                           </div>
-                          {c.id === 'mis_c.contractors' && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleExpandAllContractors();
-                              }}
-                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase transition-all shadow-2xs border shrink-0 ${
-                                expandAllContractors
-                                  ? 'bg-blue-600 text-white border-blue-700 hover:bg-blue-700'
-                                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100 hover:text-blue-700'
-                              }`}
-                              title={expandAllContractors ? "Compress all contractor cells" : "Expand all contractor cells"}
-                            >
-                              {expandAllContractors ? "Compress All" : "Expand All"}
-                            </button>
-                          )}
-                          {c.id === 'mis_v.vendors' && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleExpandAllVendors();
-                              }}
-                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase transition-all shadow-2xs border shrink-0 ${
-                                expandAllVendors
-                                  ? 'bg-rose-600 text-white border-rose-700 hover:bg-rose-700'
-                                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100 hover:text-rose-700'
-                              }`}
-                              title={expandAllVendors ? "Compress all vendor cells" : "Expand all vendor cells"}
-                            >
-                              {expandAllVendors ? "Compress All" : "Expand All"}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {c.type !== 'checkbox' && (
-                        <div 
-                          onMouseDown={(e) => handleMouseDown(e, c.id, e.currentTarget.parentElement!.getBoundingClientRect().width)}
-                          className="absolute right-0 top-0 bottom-0 w-2 cursor-col-resize hover:bg-blue-500/50 active:bg-blue-500 z-10 touch-none"
-                        />
-                      )}
-                    </th>
+                        ) : (
+                          <div className={`flex items-center gap-1 overflow-hidden ${c.type === 'money' || c.type === 'qty' || c.type === 'stock' || c.type === 'pct' ? 'justify-end' : ''}`}>
+                            <div className="flex-1 min-w-0 cursor-pointer truncate select-none" onClick={() => { setSort({ id: c.id, dir: sort?.id === c.id ? -sort.dir : 1 }); setPage(1); }}>
+                              {c.label}
+                              {sort?.id === c.id && (sort.dir === 1 ? ' ↑' : ' ↓')}
+                            </div>
+                            {c.id === 'mis_c.contractors' && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleExpandAllContractors();
+                                }}
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase transition-all shadow-2xs border shrink-0 ${expandAllContractors
+                                    ? 'bg-blue-600 text-white border-blue-700 hover:bg-blue-700'
+                                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100 hover:text-blue-700'
+                                  }`}
+                                title={expandAllContractors ? "Compress all contractor cells" : "Expand all contractor cells"}
+                              >
+                                {expandAllContractors ? "Compress All" : "Expand All"}
+                              </button>
+                            )}
+                            {c.id === 'mis_v.vendors' && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleExpandAllVendors();
+                                }}
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase transition-all shadow-2xs border shrink-0 ${expandAllVendors
+                                    ? 'bg-rose-600 text-white border-rose-700 hover:bg-rose-700'
+                                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100 hover:text-rose-700'
+                                  }`}
+                                title={expandAllVendors ? "Compress all vendor cells" : "Expand all vendor cells"}
+                              >
+                                {expandAllVendors ? "Compress All" : "Expand All"}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {c.type !== 'checkbox' && (
+                          <div
+                            onMouseDown={(e) => handleMouseDown(e, c.id, e.currentTarget.parentElement!.getBoundingClientRect().width)}
+                            className="absolute right-0 top-0 bottom-0 w-2 cursor-col-resize hover:bg-blue-500/50 active:bg-blue-500 z-10 touch-none"
+                          />
+                        )}
+                      </th>
                     );
                   })}
                 </tr>
@@ -4105,7 +4430,7 @@ export default function OperationsHub() {
                       const isExpanded = expandedActivities[cat] || false;
                       const seqNo = (page - 1) * size + i + 1;
                       const actName = items[0]?.d?.activity || cat.replace(/^[0-9]+\s*-\s*/, '') || 'Uncategorized';
-                      
+
                       const isCatAllSelected = items.length > 0 && items.every(it => selectedIds.has(it.uid || it.code));
                       const isCatSomeSelected = items.some(it => selectedIds.has(it.uid || it.code));
 
@@ -4126,11 +4451,11 @@ export default function OperationsHub() {
 
                       return (
                         <React.Fragment key={cat}>
-                          <tr 
+                          <tr
                             className="bg-slate-100 hover:bg-slate-200/80 cursor-pointer transition-colors group font-semibold text-xs border-b border-slate-300"
-                            onClick={() => setExpandedActivities(prev => ({...prev, [cat]: !prev[cat]}))}
+                            onClick={() => setExpandedActivities(prev => ({ ...prev, [cat]: !prev[cat] }))}
                           >
-                            <td 
+                            <td
                               className="border-r border-slate-300 text-center sticky z-10 bg-slate-100 group-hover:bg-slate-200/80"
                               style={{
                                 width: selW,
@@ -4141,7 +4466,7 @@ export default function OperationsHub() {
                               onClick={(e) => e.stopPropagation()}
                             >
                               <div className="flex items-center justify-center">
-                                <input 
+                                <input
                                   type="checkbox"
                                   aria-label={`Select all in ${actName}`}
                                   className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
@@ -4164,7 +4489,7 @@ export default function OperationsHub() {
                                 />
                               </div>
                             </td>
-                            <td 
+                            <td
                               className="border-r border-slate-300 text-center border-l-4 border-l-blue-600 sticky z-10 bg-slate-100 group-hover:bg-slate-200/80"
                               style={{
                                 width: srW,
@@ -4180,8 +4505,8 @@ export default function OperationsHub() {
                                 </span>
                               </div>
                             </td>
-                            <td 
-                              colSpan={Math.max(1, actualSpanCount - 2)} 
+                            <td
+                              colSpan={Math.max(1, actualSpanCount - 2)}
                               className="px-3 py-1.5 sticky z-10 bg-slate-100 group-hover:bg-slate-200/80 border-r border-slate-300"
                               style={{ left: selW + srW }}
                             >
@@ -4204,10 +4529,10 @@ export default function OperationsHub() {
                                   if (v) content = <span className="text-slate-600 font-medium text-[11px] truncate">{String(v)}</span>;
                                 }
                                 return (
-                                  <td 
-                                    key={c.id} 
+                                  <td
+                                    key={c.id}
                                     className={`border-r border-slate-300 bg-slate-100 group-hover:bg-slate-200/80 ${c.isSticky ? 'sticky z-10' : ''} ${c.id === 'bom' ? 'border-r-2 border-slate-400' : ''}`}
-                                    style={{ 
+                                    style={{
                                       width: colW,
                                       minWidth: colW,
                                       maxWidth: colW,
@@ -4222,10 +4547,10 @@ export default function OperationsHub() {
                               const mod = [...MODS, ...MODS_MIS].find(m => m.id === c.m);
                               const colorCls = mod ? getColor(mod.color).text : 'text-slate-800';
                               return (
-                                <td 
-                                  key={c.id} 
+                                <td
+                                  key={c.id}
                                   className={`border-r border-slate-300 text-right tabular-nums text-xs font-mono font-bold ${colorCls} bg-slate-100 group-hover:bg-slate-200/80 ${c.isSticky ? 'sticky z-10' : ''} ${c.id === 'bom' ? 'border-r-2 border-slate-400' : ''}`}
-                                  style={{ 
+                                  style={{
                                     width: colW,
                                     minWidth: colW,
                                     maxWidth: colW,
@@ -4257,7 +4582,7 @@ export default function OperationsHub() {
                       const isCompact = density === 'compact';
                       const colW = getColWidth(c, isCompact);
                       const pad = c.type === 'checkbox' ? '0' : (isCompact ? '5px 8px' : '9px 12px');
-                      
+
                       let cellContent: React.ReactNode = null;
                       if (c.id === 'select') {
                         cellContent = <span className="font-mono font-bold text-slate-600">Σ</span>;
@@ -4277,7 +4602,7 @@ export default function OperationsHub() {
                       const align = ['qty', 'money', 'stock', 'pct'].includes(c.type) ? 'text-right' : c.id === 'select' || c.id === 'sr' ? 'text-center' : 'text-left';
 
                       return (
-                        <td 
+                        <td
                           key={`foot-${c.id}`}
                           className={`border-r border-slate-300 ${c.id === 'bom' ? 'border-r-2 border-slate-400' : ''} ${pad} ${align} font-mono font-bold text-slate-900 bg-[#edf2f7] ${isSticky ? 'sticky z-30' : ''}`}
                           style={{
@@ -4297,7 +4622,7 @@ export default function OperationsHub() {
               )}
             </table>
           </div>
-          
+
           {/* Pagination */}
           <div className="px-4 py-3 border-t border-slate-100 bg-white flex flex-col sm:flex-row justify-between items-center gap-4 text-xs font-medium text-slate-500">
             <div className="flex items-center gap-3">
@@ -4327,7 +4652,7 @@ export default function OperationsHub() {
               <span className="hidden sm:inline">Page {currentPage} of {pages} ({total} items)</span>
             </div>
             <div className="flex items-center gap-1">
-              <button disabled={currentPage <= 1} onClick={() => setPage(p => p - 1)} className="p-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50"><ChevronLeft className="w-4 h-4"/></button>
+              <button disabled={currentPage <= 1} onClick={() => setPage(p => p - 1)} className="p-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50"><ChevronLeft className="w-4 h-4" /></button>
               {[...Array(Math.min(5, pages))].map((_, i) => {
                 let p = currentPage - 2 + i;
                 if (currentPage <= 2) p = i + 1;
@@ -4339,7 +4664,7 @@ export default function OperationsHub() {
                   </button>
                 );
               })}
-              <button disabled={currentPage >= pages} onClick={() => setPage(p => p + 1)} className="p-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50"><ChevronRight className="w-4 h-4"/></button>
+              <button disabled={currentPage >= pages} onClick={() => setPage(p => p + 1)} className="p-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50"><ChevronRight className="w-4 h-4" /></button>
             </div>
           </div>
         </section>
@@ -4355,14 +4680,14 @@ export default function OperationsHub() {
           <span className="text-xs text-slate-300 hidden sm:inline">
             Stock: <strong className="text-emerald-400">{inr(selectedTotals.totalStockQty)}</strong> • Val: <strong className="text-white">{money(selectedTotals.totalLoaVal)}</strong>
           </span>
-          <button 
-            onClick={() => exportToCSV(selectedItemsList, 'operations-ledger-selected.csv')} 
+          <button
+            onClick={() => exportToCSV(selectedItemsList, 'operations-ledger-selected.csv')}
             className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg flex items-center gap-1 shadow-xs transition-colors"
           >
             <Download className="w-3 h-3" /> Export
           </button>
-          <button 
-            onClick={handleClearSelection} 
+          <button
+            onClick={handleClearSelection}
             className="p-1 text-slate-400 hover:text-white rounded hover:bg-white/10 transition-colors"
             title="Clear"
           >
@@ -4372,9 +4697,9 @@ export default function OperationsHub() {
       )}
 
       {/* Item 360 Detail Drawer */}
-      <Item360Drawer 
-        item={selectedItem} 
-        onClose={() => setSelectedItem(null)} 
+      <Item360Drawer
+        item={selectedItem}
+        onClose={() => setSelectedItem(null)}
         onFilterByCode={(code) => {
           setF(prev => ({ ...prev, code }));
           setPage(1);

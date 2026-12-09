@@ -250,7 +250,13 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       jmcCircleAgg,
       returnCircleAgg,
       tiCircleAgg,
-      toCircleAgg
+      toCircleAgg,
+      poCircleAgg,
+      piCircleAgg,
+      woCircleAgg,
+      dnCircleAgg,
+      loaValueCircleAgg,
+      wipCircleAgg
     ] = await Promise.all([
       StoreInwardEntry.aggregate([
         { $match: baseQuery },
@@ -858,6 +864,107 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         { $match: transferOutMatch },
         { $unwind: '$items' },
         { $group: { _id: '$fromStore', qty: { $sum: { $ifNull: ['$items.dispatchedQty', 0] } } } }
+      ]),
+
+      PurchaseOrder.aggregate([
+        { $match: { ...baseQuery, status: { $ne: 'Cancelled' } } },
+        { $unwind: '$lineItems' },
+        {
+          $group: {
+            _id: { $ifNull: ['$lineItems.circle', '$circle'] },
+            poQty: { $sum: { $ifNull: ['$lineItems.quantity', 0] } },
+            poValue: { $sum: { $ifNull: ['$lineItems.amount', 0] } }
+          }
+        }
+      ]),
+
+      PurchaseInvoice.aggregate([
+        { $match: { status: { $ne: 'Cancelled' } } },
+        { $unwind: '$lineItems' },
+        { $match: piLineItemQuery },
+        {
+          $group: {
+            _id: '$lineItems.circle',
+            piQty: { $sum: { $ifNull: ['$lineItems.quantity', 0] } },
+            piValue: { $sum: { $ifNull: ['$lineItems.total', { $ifNull: ['$lineItems.amount', 0] }] } }
+          }
+        }
+      ]),
+
+      ContractorWorkOrder.aggregate([
+        { $match: { ...baseQuery, status: { $ne: 'Cancelled' } } },
+        {
+          $project: {
+            circle: '$circle',
+            woValue: { $ifNull: ['$totalWoAmount', 0] },
+            woQty: { $sum: '$items.woQty' }
+          }
+        },
+        {
+          $group: {
+            _id: '$circle',
+            woQty: { $sum: '$woQty' },
+            woValue: { $sum: '$woValue' }
+          }
+        }
+      ]),
+
+      DemandNote.aggregate([
+        { $match: { ...baseQuery, status: { $in: ['Approved', 'Fulfilled'] } } },
+        {
+          $project: {
+            circle: '$circle',
+            demandQty: { $sum: '$items.demandQty' }
+          }
+        },
+        {
+          $group: {
+            _id: '$circle',
+            demandQty: { $sum: '$demandQty' }
+          }
+        }
+      ]),
+
+      ItemSummary.aggregate([
+        { $match: summaryMatch },
+        {
+          $lookup: {
+            from: 'items',
+            localField: 'itemId',
+            foreignField: '_id',
+            as: 'mi'
+          }
+        },
+        { $unwind: { path: '$mi', preserveNullAndEmptyArrays: true } },
+        {
+          $group: {
+            _id: '$circle',
+            loaValue: {
+              $sum: {
+                $multiply: [
+                  { $convert: { input: '$loaQty', to: 'double', onError: 0, onNull: 0 } },
+                  { $convert: { input: { $ifNull: ['$mi.dynamicData.supplyRateWithGst', { $ifNull: ['$mi.costPrice', 0] }] }, to: 'double', onError: 0, onNull: 0 } }
+                ]
+              }
+            }
+          }
+        }
+      ]),
+
+      WipRegister.aggregate([
+        { $match: baseQuery },
+        {
+          $project: {
+            circle: '$circle',
+            wipQty: { $sum: '$items.consumedQty' }
+          }
+        },
+        {
+          $group: {
+            _id: '$circle',
+            wipQty: { $sum: '$wipQty' }
+          }
+        }
       ])
     ]);
 
@@ -901,6 +1008,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     let erectionBilled = 0;
     let erectionBase = 0;
     let erectionGst = 0;
+    let erectionPending = 0;
     let erectionCount = 0;
 
     let erection90Billed = 0;
@@ -1049,6 +1157,9 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       erectionCount += b.count;
       if (b._id.status !== 'Approved' && b._id.status !== 'Payment Processed') {
         contractorPending += b.totalValue;
+        if (!isContractorBill) {
+          erectionPending += b.totalValue;
+        }
       }
 
       const bucket = getCircleBilling(b._id.circle);
@@ -1521,6 +1632,137 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     const insuranceRejectedSrtQty = stockInsuranceCircles.reduce((s: number, c: any) => s + c.rejectedQty + c.srtQty, 0);
     const insuranceMissingTotalQty = stockInsuranceCircles.reduce((s: number, c: any) => s + c.balanceInsuranceMissingQty, 0);
 
+    // 4 Extended Balance Groups (Circle-wise + Totals)
+    const extCircleMap: Record<string, any> = {};
+    const ensureExtCircle = (rawName: string) => {
+      const cName = normalizeCircle(rawName);
+      if (!cName) return null;
+      if (!extCircleMap[cName]) {
+        extCircleMap[cName] = {
+          circle: cName,
+          loaQty: 0, bomQty: 0, loaValue: 0,
+          poQty: 0, poValue: 0,
+          diQty: 0, piQty: 0, piValue: 0, inwardQty: 0,
+          woQty: 0, woValue: 0, demandQty: 0, issuedQty: 0,
+          transferOutQty: 0, transferInQty: 0,
+          jmcQty: 0, wipQty: 0, returnedQty: 0,
+          contractorBilledQty: 0, contractorBilledValue: 0,
+          clientSupplyBilledValue: 0, clientErectionBilledValue: 0
+        };
+      }
+      return extCircleMap[cName];
+    };
+
+    (loaBomCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.loaQty += Number(r.loaQty || 0); b.bomQty += Number(r.bomQty || 0); }
+    });
+    (loaValueCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.loaValue += Number(r.loaValue || 0); }
+    });
+    (poCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.poQty += Number(r.poQty || 0); b.poValue += Number(r.poValue || 0); }
+    });
+    (diCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.diQty += Number(r.diQty || 0); }
+    });
+    (piCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.piQty += Number(r.piQty || 0); b.piValue += Number(r.piValue || 0); }
+    });
+    (inwardCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.inwardQty += Number(r.inwardQty || 0); }
+    });
+    (woCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.woQty += Number(r.woQty || 0); b.woValue += Number(r.woValue || 0); }
+    });
+    (dnCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.demandQty += Number(r.demandQty || 0); }
+    });
+    (circleIssued || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id?.circle || r._id);
+      if (b) { b.issuedQty += Number(r.issuedQty || 0); }
+    });
+    (toCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.transferOutQty += Number(r.qty || 0); }
+    });
+    (tiCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.transferInQty += Number(r.qty || 0); }
+    });
+    (jmcCircleAgg || []).forEach((r: any) => {
+      const st = (r._id?.status || '').toLowerCase();
+      if (st === 'approved' || st === 'submitted') {
+        const b = ensureExtCircle(r._id?.circle);
+        if (b) { b.jmcQty += Number(r.qty || 0); }
+      }
+    });
+    (wipCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.wipQty += Number(r.wipQty || 0); }
+    });
+    (returnCircleAgg || []).forEach((r: any) => {
+      const b = ensureExtCircle(r._id);
+      if (b) { b.returnedQty += Number(r.qty || 0); }
+    });
+    Object.values(circleBillingMap).forEach((cb: any) => {
+      const b = ensureExtCircle(cb.circle);
+      if (b) {
+        b.contractorBilledQty += Number(cb.contractorQty || 0);
+        b.contractorBilledValue += Number(cb.contractorAmount || 0);
+        b.clientSupplyBilledValue += Number(cb.supplyAmount || 0);
+        b.clientErectionBilledValue += Number(cb.erection90Amount || 0);
+      }
+    });
+
+    const extendedBalanceCircles = Object.values(extCircleMap)
+      .map((c: any) => ({
+        ...c,
+        balToOrderLoaQty: Math.max(0, c.loaQty - c.poQty),
+        balToOrderBomQty: Math.max(0, c.bomQty - c.poQty),
+        balPoToDiQty: Math.max(0, c.poQty - c.diQty),
+        balPoToPiQty: Math.max(0, c.poQty - c.piQty),
+        balPoToPiValue: Math.max(0, c.poValue - c.piValue),
+        balPiToInwardQty: Math.max(0, c.piQty - c.inwardQty),
+        balScopeToAwardQty: Math.max(0, c.loaQty - c.woQty),
+        balWoToDemandQty: Math.max(0, c.woQty - c.demandQty),
+        pendingStoreIssueQty: Math.max(0, c.demandQty - c.issuedQty),
+        inTransitTransferQty: Math.max(0, c.transferOutQty - c.transferInQty),
+        jmcBalanceContractorQty: Math.max(0, c.jmcQty - c.contractorBilledQty),
+        contractorStockBalanceQty: Math.max(0, c.issuedQty - c.jmcQty - c.wipQty - c.returnedQty),
+        clientTotalBilledValue: c.clientSupplyBilledValue + c.clientErectionBilledValue,
+        balLoaToClientValue: Math.max(0, c.loaValue - (c.clientSupplyBilledValue + c.clientErectionBilledValue))
+      }))
+      .sort((a: any, b: any) => b.loaQty - a.loaQty);
+
+    const poTotalQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.poQty, 0);
+    const woTotalQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.woQty, 0);
+    const demandedTotalQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.demandQty, 0);
+    const totalLoaValue = extendedBalanceCircles.reduce((s: number, c: any) => s + c.loaValue, 0);
+    const balToOrderLoaQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.balToOrderLoaQty, 0);
+    const balToOrderBomQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.balToOrderBomQty, 0);
+    const balPoToDiQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.balPoToDiQty, 0);
+    const balPoToPiQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.balPoToPiQty, 0);
+    const balPoToPiValue = extendedBalanceCircles.reduce((s: number, c: any) => s + c.balPoToPiValue, 0);
+    const balPiToInwardQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.balPiToInwardQty, 0);
+    const balScopeToAwardQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.balScopeToAwardQty, 0);
+    const balWoToDemandQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.balWoToDemandQty, 0);
+    const pendingStoreIssueQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.pendingStoreIssueQty, 0);
+    const inTransitTransferQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.inTransitTransferQty, 0);
+    const contractorStockBalanceQty = extendedBalanceCircles.reduce((s: number, c: any) => s + c.contractorStockBalanceQty, 0);
+    const contractorApprovedValue = Math.max(0, contractorBilled - contractorPending);
+    const totalClientBilledValue = supplyBilled + erection90Billed;
+    const totalClientPendingValue = supplyPending + erectionPending;
+    const totalClientApprovedValue = Math.max(0, totalClientBilledValue - totalClientPendingValue);
+    const balLoaToClientValue = Math.max(0, totalLoaValue - totalClientBilledValue);
+
     const totalWoValue = woAgg[0]?.totalValue || 0;
     const woCount = woAgg[0]?.count || 0;
 
@@ -1599,7 +1841,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     const circlesMap: any = {};
     const initCircle = (cName: string) => {
       const originalName = (cName || 'Unknown').trim();
-      const displayCircleName = originalName === 'Unknown' ? 'Unknown' : 
+      const displayCircleName = originalName === 'Unknown' ? 'Unknown' :
         originalName.charAt(0).toUpperCase() + originalName.slice(1).toLowerCase();
       const key = displayCircleName.toUpperCase();
 
@@ -1612,7 +1854,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     circleInwards.forEach(c => {
       let rawCircle = c._id.circle;
       let rawSub = c._id.subCircle;
-      
+
       const cUpper = (rawCircle || '').trim().toUpperCase();
       if (cUpper === 'KUMARHATTI' || cUpper === 'NALAGARH') {
         rawCircle = 'Solan';
@@ -1632,7 +1874,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     circleIssued.forEach(c => {
       let rawCircle = c._id.circle;
       let rawSub = c._id.subCircle;
-      
+
       const cUpper = (rawCircle || '').trim().toUpperCase();
       if (cUpper === 'KUMARHATTI' || cUpper === 'NALAGARH') {
         rawCircle = 'Solan';
@@ -1668,7 +1910,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     const initPackage = (pkgName: string) => {
       let raw = (pkgName || '').trim();
       let normPkgName = 'Package 1 (S/N)';
-      
+
       // Robust normalization matching Package 1 / Package 2 regardless of hyphen, space, case
       if (/package[\s-_]*2/i.test(raw)) {
         normPkgName = 'Package 2 (R/R)';
@@ -1681,7 +1923,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       } else {
         normPkgName = raw || 'Package 1 (S/N)';
       }
-      
+
       if (!packagesMap[normPkgName]) {
         let circles: string[] = [];
         if (normPkgName.includes('Package 1')) circles = ['Solan', 'Nahan'];
@@ -1714,7 +1956,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     packageInwards.forEach(p => { const name = initPackage(p._id); packagesMap[name]._totalQty += p.totalQty; packagesMap[name].inwardQty += p.totalQty; });
     packageJmc.forEach(p => { const name = initPackage(p._id); packagesMap[name]._jmcQty += p.jmcQty; packagesMap[name].jmcQty += p.jmcQty; });
     packagePo.forEach(p => { const name = initPackage(p._id); packagesMap[name]._poValue += p.totalValue; });
-    
+
     (packageLoa || []).forEach(p => {
       const name = initPackage(p._id);
       packagesMap[name].loaValue += p.totalLoaValue || 0;
@@ -1734,7 +1976,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       packagesMap[pName].billedValue += p.totalValue;
       packagesMap[pName].erectionBilledValue += p.totalValue;
     });
-    
+
     packageClientBilled.forEach(p => {
       const pName = initPackage(p._id.pkg);
       if (p._id.status === 'Approved') {
@@ -1750,7 +1992,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       const finPercent = targetLoa > 0 ? Math.min(100, Math.round((p.billedValue / targetLoa) * 100)) : 0;
       const supplyPercent = p.supplyLoaValue > 0 ? Math.min(100, Math.round((p.supplyBilledValue / p.supplyLoaValue) * 100)) : finPercent;
       const erectionPercent = p.erectionLoaValue > 0 ? Math.min(100, Math.round((p.erectionBilledValue / p.erectionLoaValue) * 100)) : 0;
-      
+
       const loaQty = p.loaQty || 0;
       const inwardQty = p.inwardQty || p._totalQty || 0;
       const jmcQty = p.jmcQty || p._jmcQty || 0;
@@ -1941,6 +2183,27 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         woCount,
         totalWoValue: totalWoValue / 10000000,
         totalWoValueRaw: totalWoValue,
+        poTotalQty,
+        woTotalQty,
+        demandedTotalQty,
+        totalLoaValue,
+        balToOrderLoaQty,
+        balToOrderBomQty,
+        balPoToDiQty,
+        balPoToPiQty,
+        balPoToPiValue,
+        balPiToInwardQty,
+        balScopeToAwardQty,
+        balWoToDemandQty,
+        pendingStoreIssueQty,
+        inTransitTransferQty,
+        contractorStockBalanceQty,
+        contractorApprovedValue,
+        totalClientBilledValue,
+        totalClientPendingValue,
+        totalClientApprovedValue,
+        balLoaToClientValue,
+        extendedBalanceCircles,
         poPending,
         poCleared
       },

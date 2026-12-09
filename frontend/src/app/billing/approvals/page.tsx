@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { toast } from 'sonner';
 import { getClientBills, updateClientBillStatus } from '@/features/billing/api/client-billing.api';
 import { getContractorInvoices, updateInvoiceStatus as updateContractorBillStatus } from '@/features/contractor-billing/api/contractor-billing.api';
-import { Clock, CheckCircle, XCircle, FileText, User } from 'lucide-react';
+import { Clock, CheckCircle, XCircle, FileText, User, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Link from 'next/link';
@@ -19,6 +19,76 @@ export default function ApprovalsDashboardPage() {
   
   const [isLoading, setIsLoading] = useState(true);
   const [remarks, setRemarks] = useState<{ [key: string]: string }>({});
+
+  // Filters
+  const [searchQuery, setSearchQuery] = useState('');
+  const [contractorFilter, setContractorFilter] = useState('');
+  const [packageFilter, setPackageFilter] = useState('');
+  const [circleFilter, setCircleFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+
+  const getContractorName = (bill: any) =>
+    bill.contractorId?.dynamicData?.companyName ||
+    bill.contractorId?.dynamicData?.displayName ||
+    bill.contractorId?.dynamicData?.contractorName ||
+    bill.contractorId?.dynamicData?.firmName ||
+    bill.contractorId?.dynamicData?.name ||
+    bill.contractorId?.name ||
+    bill.contractorId?.vendorName ||
+    bill.legacyMetadata?.billedBy ||
+    'Multiple Contractors';
+
+  const getBillPackage = (bill: any, isClient: boolean) =>
+    (isClient ? bill.package : (bill.workOrderId?.package || bill.package || bill.legacyMetadata?.package)) || '';
+
+  const getBillCircle = (bill: any, isClient: boolean) =>
+    (isClient ? bill.circle : (bill.workOrderId?.circle || bill.circle || bill.legacyMetadata?.circle)) || '';
+
+  const activeRawBills = activeTab === 'client' ? clientBills : contractorBills;
+
+  const filterOptions = useMemo(() => {
+    const isClient = activeTab === 'client';
+    const contractors = new Set<string>();
+    const packages = new Set<string>();
+    const circles = new Set<string>();
+    const statuses = new Set<string>();
+
+    activeRawBills.forEach(b => {
+      if (!isClient) contractors.add(getContractorName(b));
+      const pkg = getBillPackage(b, isClient);
+      if (pkg) packages.add(pkg);
+      const cir = getBillCircle(b, isClient);
+      if (cir) circles.add(cir);
+      if (b.status) statuses.add(b.status);
+    });
+
+    return {
+      contractors: Array.from(contractors).sort(),
+      packages: Array.from(packages).sort(),
+      circles: Array.from(circles).sort(),
+      statuses: Array.from(statuses).sort()
+    };
+  }, [activeRawBills, activeTab]);
+
+  const filteredBills = useMemo(() => {
+    const isClient = activeTab === 'client';
+    const q = searchQuery.trim().toLowerCase();
+
+    return activeRawBills.filter(bill => {
+      const billNo = String(isClient ? bill.raBillNo : bill.invoiceNumber || '').toLowerCase();
+      const cName = isClient ? '' : getContractorName(bill);
+      const pkg = getBillPackage(bill, isClient);
+      const cir = getBillCircle(bill, isClient);
+      const creator = String(bill.createdBy?.name || bill.createdBy?.firstName || bill.createdBy?.email || '').toLowerCase();
+
+      if (q && !billNo.includes(q) && !cName.toLowerCase().includes(q) && !creator.includes(q)) return false;
+      if (!isClient && contractorFilter && cName !== contractorFilter) return false;
+      if (packageFilter && pkg !== packageFilter) return false;
+      if (circleFilter && cir !== circleFilter) return false;
+      if (statusFilter && bill.status !== statusFilter) return false;
+      return true;
+    });
+  }, [activeRawBills, activeTab, searchQuery, contractorFilter, packageFilter, circleFilter, statusFilter]);
 
   const pendingClientBills = clientBills.filter(b => ['Pending PM Approval', 'Pending PD Approval'].includes(b.status));
   const pendingContractorBills = contractorBills.filter(b => ['Pending PM Approval', 'Pending PD Approval'].includes(b.status));
@@ -138,13 +208,91 @@ export default function ApprovalsDashboardPage() {
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-          <h2 className="text-lg font-semibold text-slate-800">
-            {activeTab === 'client' ? 'Client Bills Overview' : 'Contractor Bills Overview'}
-          </h2>
-          <div className="text-sm text-slate-500 flex gap-4">
-             {user?.assignedPackage && <span>Package: <strong className="text-slate-800">{user.assignedPackage}</strong></span>}
-             {user?.assignedCircle && <span>Circle: <strong className="text-slate-800">{user.assignedCircle}</strong></span>}
+        <div className="p-4 border-b border-slate-100 bg-slate-50/50 space-y-3">
+          <div className="flex flex-wrap justify-between items-center gap-2">
+            <h2 className="text-lg font-semibold text-slate-800">
+              {activeTab === 'client' ? 'Client Bills Overview' : 'Contractor Bills Overview'}
+              <span className="ml-2 text-xs font-normal text-slate-500">
+                ({filteredBills.length} of {activeRawBills.length})
+              </span>
+            </h2>
+            <div className="text-sm text-slate-500 flex gap-4">
+              {user?.assignedPackage && <span>Package: <strong className="text-slate-800">{user.assignedPackage}</strong></span>}
+              {user?.assignedCircle && <span>Circle: <strong className="text-slate-800">{user.assignedCircle}</strong></span>}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 min-w-[200px] max-w-xs">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search bill no, contractor, email..."
+                className="pl-9 h-9 text-sm bg-white"
+              />
+            </div>
+
+            {activeTab === 'contractor' && (
+              <select
+                value={contractorFilter}
+                onChange={(e) => setContractorFilter(e.target.value)}
+                className="h-9 px-3 text-sm rounded-md border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[220px]"
+              >
+                <option value="">All Contractors</option>
+                {filterOptions.contractors.map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            )}
+
+            <select
+              value={packageFilter}
+              onChange={(e) => setPackageFilter(e.target.value)}
+              className="h-9 px-3 text-sm rounded-md border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">All Packages</option>
+              {filterOptions.packages.map(p => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
+
+            <select
+              value={circleFilter}
+              onChange={(e) => setCircleFilter(e.target.value)}
+              className="h-9 px-3 text-sm rounded-md border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">All Circles</option>
+              {filterOptions.circles.map(c => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="h-9 px-3 text-sm rounded-md border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">All Statuses</option>
+              {filterOptions.statuses.map(s => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+
+            {(searchQuery || contractorFilter || packageFilter || circleFilter || statusFilter) && (
+              <button
+                onClick={() => {
+                  setSearchQuery('');
+                  setContractorFilter('');
+                  setPackageFilter('');
+                  setCircleFilter('');
+                  setStatusFilter('');
+                }}
+                className="text-xs font-medium text-indigo-600 hover:text-indigo-800 underline px-2 cursor-pointer"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         </div>
 
@@ -170,11 +318,11 @@ export default function ApprovalsDashboardPage() {
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center text-slate-500">Loading...</td>
                 </tr>
-              ) : (activeTab === 'client' ? clientBills : contractorBills).length === 0 ? (
+              ) : filteredBills.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-12 text-center text-slate-500">No {activeTab} bills found.</td>
                 </tr>
-              ) : (activeTab === 'client' ? clientBills : contractorBills).map((bill) => {
+              ) : filteredBills.map((bill) => {
                 
                 // Common calculations/extraction
                 const isClient = activeTab === 'client';
@@ -190,8 +338,8 @@ export default function ApprovalsDashboardPage() {
                 }
 
                 // Location Extraction
-                const packageStr = isClient ? bill.package : bill.workOrderId?.package;
-                const circleStr = isClient ? bill.circle : bill.workOrderId?.circle;
+                const packageStr = getBillPackage(bill, isClient);
+                const circleStr = getBillCircle(bill, isClient);
 
                 return (
                   <tr key={bill._id} className="hover:bg-slate-50">
@@ -220,15 +368,7 @@ export default function ApprovalsDashboardPage() {
                       ) : (
                         <>
                           <span className="font-semibold text-slate-900">
-                            {bill.contractorId?.dynamicData?.companyName ||
-                              bill.contractorId?.dynamicData?.displayName ||
-                              bill.contractorId?.dynamicData?.contractorName ||
-                              bill.contractorId?.dynamicData?.firmName ||
-                              bill.contractorId?.dynamicData?.name ||
-                              bill.contractorId?.name ||
-                              bill.contractorId?.vendorName ||
-                              bill.legacyMetadata?.billedBy ||
-                              'Multiple Contractors'}
+                            {getContractorName(bill)}
                           </span>
                           <div className="text-xs text-slate-500">
                             {bill.billingCategory || 'Contractor Bill'} • {bill.stage}

@@ -3,6 +3,7 @@ import { PurchaseOrder } from '../purchases/purchaseOrder.schema';
 import { StoreInwardEntry } from '../store/storeInwardEntry.schema';
 import { StoreTransfer } from '../store/storeTransfer.schema';
 import { ContractorAssignment } from '../contractors/contractorAssignment.schema';
+import { ContractorReturn } from '../contractors/contractorReturn.schema';
 import { WipRegister } from '../wip/wip.schema';
 import { Mhrov } from '../store/mhrov.schema';
 import { ContractorInvoice } from '../contractor-billing/contractorInvoice.schema';
@@ -246,7 +247,10 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       inwardCircleAgg,
       mhrovCircleAgg,
       loaBomCircleAgg,
-      jmcCircleAgg
+      jmcCircleAgg,
+      returnCircleAgg,
+      tiCircleAgg,
+      toCircleAgg
     ] = await Promise.all([
       StoreInwardEntry.aggregate([
         { $match: baseQuery },
@@ -444,6 +448,17 @@ export const buildCeoDashboardSummary = async (filters: any) => {
             totalValue: { $sum: "$grandTotal" },
             baseValue: { $sum: "$totalBaseAmount" },
             gstValue: { $sum: "$totalGstAmount" },
+            totalQty: {
+              $sum: {
+                $sum: {
+                  $map: {
+                    input: { $ifNull: ["$lineItems", []] },
+                    as: "li",
+                    in: { $ifNull: ["$$li.erectedQty", { $ifNull: ["$$li.jmcDoneQty", 0] }] }
+                  }
+                }
+              }
+            },
             count: { $sum: 1 }
           }
         }
@@ -745,6 +760,9 @@ export const buildCeoDashboardSummary = async (filters: any) => {
           $group: {
             _id: '$circle',
             inwardQty: { $sum: { $ifNull: ['$totalQty', 0] } },
+            invoiceQty: { $sum: { $ifNull: ['$invoiceQty', 0] } },
+            rejectedQty: { $sum: { $ifNull: ['$rejectedQty', 0] } },
+            srtQty: { $sum: { $ifNull: ['$srt', 0] } },
             count: { $sum: 1 }
           }
         }
@@ -809,6 +827,37 @@ export const buildCeoDashboardSummary = async (filters: any) => {
             count: { $sum: 1 }
           }
         }
+      ]),
+
+      ContractorReturn.aggregate([
+        { $match: { ...baseQuery, status: { $ne: 'Cancelled' } } },
+        { $unwind: '$lineItems' },
+        {
+          $group: {
+            _id: '$circle',
+            returnedQty: {
+              $sum: {
+                $ifNull: [
+                  '$lineItems.returnQty',
+                  { $ifNull: ['$lineItems.quantity', { $ifNull: ['$lineItems.acceptedQuantity', 0] }] }
+                ]
+              }
+            },
+            count: { $sum: 1 }
+          }
+        }
+      ]),
+
+      StoreTransfer.aggregate([
+        { $match: transferInMatch },
+        { $unwind: '$items' },
+        { $group: { _id: '$toStore', qty: { $sum: { $ifNull: ['$items.receivedQty', 0] } } } }
+      ]),
+
+      StoreTransfer.aggregate([
+        { $match: transferOutMatch },
+        { $unwind: '$items' },
+        { $group: { _id: '$fromStore', qty: { $sum: { $ifNull: ['$items.dispatchedQty', 0] } } } }
       ])
     ]);
 
@@ -857,7 +906,10 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     let erection90Billed = 0;
     let erection90Base = 0;
     let erection90Gst = 0;
+    let erection90Qty = 0;
     let erection90Count = 0;
+
+    let contractorBillQty = 0;
 
     let supplyBilled = 0;
     let supplyBase = 0;
@@ -882,7 +934,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       const s = String(c).trim();
       const u = s.toUpperCase();
       if (u === 'ROHRU') return 'Rohru';
-      if (u === 'SOLAN' || u === 'KUMARHATTI' || u === 'NALAGARH') return 'Solan';
+      if (u === 'SOLAN' || u === 'KUMARHATTI' || u === 'KUMAR HATI' || u === 'NALAGARH' || u === 'ARKI' || u === 'DHARAMPUR') return 'Solan';
       if (u === 'RAMPUR') return 'Rampur';
       if (u === 'NAHAN') return 'Nahan';
       return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
@@ -976,15 +1028,18 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     // Process Contractor Invoices (Erection 90% & Contractor Bills)
     contractorBillAgg.forEach(b => {
       const isContractorBill = b._id.billingCategory === 'Contractor Bill';
+      const bQty = Number(b.totalQty || 0);
       if (isContractorBill) {
         contractorBilled += b.totalValue;
         contractorBase += b.baseValue;
         contractorGst += b.gstValue;
+        contractorBillQty += bQty;
         contractorCount += b.count;
       } else {
         erection90Billed += b.totalValue;
         erection90Base += b.baseValue;
         erection90Gst += b.gstValue;
+        erection90Qty += bQty;
         erection90Count += b.count;
       }
 
@@ -1001,11 +1056,13 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         bucket.contractorAmount += b.totalValue;
         bucket.contractorBase += b.baseValue;
         bucket.contractorGst += b.gstValue;
+        bucket.contractorQty = (bucket.contractorQty || 0) + bQty;
         bucket.contractorCount += b.count;
       } else {
         bucket.erection90Amount += b.totalValue;
         bucket.erection90Base += b.baseValue;
         bucket.erection90Gst += b.gstValue;
+        bucket.erection90Qty = (bucket.erection90Qty || 0) + bQty;
         bucket.erection90Count += b.count;
       }
       bucket.erectionAmount += b.totalValue;
@@ -1162,8 +1219,6 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       }
     });
 
-    const diBalanceLoaQty = Math.max(0, loaTotalQty - diTotalQty);
-    const diBalanceBomQty = Math.max(0, bomTotalQty - diTotalQty);
     const diCircles = Object.values(circleDiMap)
       .map((c: any) => ({
         ...c,
@@ -1171,9 +1226,9 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         balanceDiBomQty: Math.max(0, c.bomQty - c.diQty)
       }))
       .sort((a: any, b: any) => b.diQty - a.diQty);
+    const diBalanceLoaQty = diCircles.reduce((sum: number, c: any) => sum + c.balanceDiLoaQty, 0);
+    const diBalanceBomQty = diCircles.reduce((sum: number, c: any) => sum + c.balanceDiBomQty, 0);
 
-    const mhrovBalanceDiQty = Math.max(0, diTotalQty - mhrovDoneQty);
-    const mhrovBalanceInwardQty = Math.max(0, diInwardQty - mhrovDoneQty);
     const mhrovCircles = Object.values(circleMhrovMap)
       .map((c: any) => ({
         ...c,
@@ -1181,6 +1236,8 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         balanceMhrovInwardQty: Math.max(0, c.inwardQty - c.mhrovDoneQty)
       }))
       .sort((a: any, b: any) => b.diQty - a.diQty);
+    const mhrovBalanceDiQty = mhrovCircles.reduce((sum: number, c: any) => sum + c.balanceMhrovDiQty, 0);
+    const mhrovBalanceInwardQty = mhrovCircles.reduce((sum: number, c: any) => sum + c.balanceMhrovInwardQty, 0);
 
     // Build Supply Bill Balance Circle-Wise Reconciliation Ledger
     const circleSupplyMap: Record<string, any> = {};
@@ -1219,8 +1276,6 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       bucket.supply30Count += Number(b.supply30Count || 0);
     });
 
-    const supplyBalanceMhrovQty = Math.max(0, mhrovDoneQty - supply60Qty);
-    const supplyBalanceDiQty = Math.max(0, diTotalQty - supply60Qty);
     const supplyBalance30Qty = Math.max(0, supply60Qty - supply30Qty);
     const supplyCircles = Object.values(circleSupplyMap)
       .map((c: any) => ({
@@ -1229,6 +1284,8 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         balanceSupplyDiQty: Math.max(0, c.diQty - c.supply60Qty)
       }))
       .sort((a: any, b: any) => b.mhrovDoneQty - a.mhrovDoneQty);
+    const supplyBalanceMhrovQty = supplyCircles.reduce((sum: number, c: any) => sum + c.balanceSupplyMhrovQty, 0);
+    const supplyBalanceDiQty = supplyCircles.reduce((sum: number, c: any) => sum + c.balanceSupplyDiQty, 0);
 
     // Build JMC Balance Circle-Wise Reconciliation Ledger
     const circleJmcMap: Record<string, any> = {};
@@ -1269,8 +1326,6 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       bucket.jmcCount += cnt;
     });
 
-    const jmcBalanceIssuedQty = Math.max(0, totalIssuedQty - jmcBreakdownQty);
-    const jmcBalanceLoaQty = Math.max(0, loaTotalQty - jmcBreakdownQty);
     const jmcCircles = Object.values(circleJmcMap)
       .map((c: any) => ({
         ...c,
@@ -1278,6 +1333,193 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         balanceJmcLoaQty: Math.max(0, c.loaQty - c.jmcQty)
       }))
       .sort((a: any, b: any) => b.issuedQty - a.issuedQty);
+    const jmcBalanceIssuedQty = jmcCircles.reduce((sum: number, c: any) => sum + c.balanceJmcIssuedQty, 0);
+    const jmcBalanceLoaQty = jmcCircles.reduce((sum: number, c: any) => sum + c.balanceJmcLoaQty, 0);
+
+    // Build Erection Bill & 30%/10% Retention Ledgers
+    const circleErectionMap: Record<string, any> = {};
+    const getCircleErection = (cName: any) => {
+      const key = normalizeCircle(cName);
+      if (!circleErectionMap[key]) {
+        circleErectionMap[key] = {
+          circle: key,
+          loaQty: 0,
+          jmcQty: 0,
+          erection90Qty: 0,
+          erection90Count: 0,
+          contractorQty: 0,
+          contractorCount: 0,
+          balanceErectionJmcQty: 0,
+          balanceErectionLoaQty: 0
+        };
+      }
+      return circleErectionMap[key];
+    };
+
+    const circleRetentionMap: Record<string, any> = {};
+    const getCircleRetention = (cName: any) => {
+      const key = normalizeCircle(cName);
+      if (!circleRetentionMap[key]) {
+        circleRetentionMap[key] = {
+          circle: key,
+          supply60Qty: 0,
+          supply60Count: 0,
+          supply30Qty: 0,
+          supply30Count: 0,
+          erection90Qty: 0,
+          erection90Count: 0,
+          balance30RetentionQty: 0,
+          balance10RetentionQty: 0
+        };
+      }
+      return circleRetentionMap[key];
+    };
+
+    jmcCircles.forEach((jc: any) => {
+      const eBucket = getCircleErection(jc.circle);
+      eBucket.loaQty += Number(jc.loaQty || 0);
+      eBucket.jmcQty += Number(jc.jmcQty || 0);
+    });
+    billingCircles.forEach((b: any) => {
+      const eBucket = getCircleErection(b.circle);
+      eBucket.erection90Qty += Number(b.erection90Qty || 0);
+      eBucket.erection90Count += Number(b.erection90Count || 0);
+      eBucket.contractorQty += Number(b.contractorQty || 0);
+      eBucket.contractorCount += Number(b.contractorCount || 0);
+
+      const rBucket = getCircleRetention(b.circle);
+      rBucket.supply60Qty += Number(b.supply60Qty || 0);
+      rBucket.supply60Count += Number(b.supply60Count || 0);
+      rBucket.supply30Qty += Number(b.supply30Qty || 0);
+      rBucket.supply30Count += Number(b.supply30Count || 0);
+      rBucket.erection90Qty += Number(b.erection90Qty || 0);
+      rBucket.erection90Count += Number(b.erection90Count || 0);
+    });
+
+    const erectionCircles = Object.values(circleErectionMap)
+      .map((c: any) => ({
+        ...c,
+        balanceErectionJmcQty: Math.max(0, c.jmcQty - c.erection90Qty),
+        balanceErectionLoaQty: Math.max(0, c.loaQty - c.erection90Qty)
+      }))
+      .sort((a: any, b: any) => b.jmcQty - a.jmcQty);
+    const erectionBalanceJmcQty = erectionCircles.reduce((s: number, c: any) => s + c.balanceErectionJmcQty, 0);
+    const erectionBalanceLoaQty = erectionCircles.reduce((s: number, c: any) => s + c.balanceErectionLoaQty, 0);
+
+    const retentionCircles = Object.values(circleRetentionMap)
+      .map((c: any) => ({
+        ...c,
+        balance30RetentionQty: Math.max(0, c.supply60Qty - c.supply30Qty),
+        balance10RetentionQty: Math.max(0, c.supply60Qty + c.erection90Qty)
+      }))
+      .sort((a: any, b: any) => b.supply60Qty - a.supply60Qty);
+    const retention30BalanceQty = retentionCircles.reduce((s: number, c: any) => s + c.balance30RetentionQty, 0);
+    const retention10TotalBalanceQty = retentionCircles.reduce((s: number, c: any) => s + c.balance10RetentionQty, 0);
+
+    // Build Supply/Short & Erection/Saving Ledgers
+    const supplyShortCircles = diCircles.map((c: any) => ({
+      circle: c.circle,
+      loaQty: c.loaQty || 0,
+      diQty: c.diQty || 0,
+      inwardQty: c.inwardQty || 0,
+      balanceShortDiInwardQty: Math.max(0, (c.diQty || 0) - (c.inwardQty || 0)),
+      balanceSupplyLoaInwardQty: Math.max(0, (c.loaQty || 0) - (c.inwardQty || 0))
+    }));
+    const supplyShortDiInwardQty = supplyShortCircles.reduce((s: number, c: any) => s + c.balanceShortDiInwardQty, 0);
+    const supplyShortLoaInwardQty = supplyShortCircles.reduce((s: number, c: any) => s + c.balanceSupplyLoaInwardQty, 0);
+
+    const erectionSavingCircles = diCircles.map((d: any) => {
+      const jmcC = circleJmcMap[d.circle] || { jmcQty: 0, issuedQty: 0 };
+      const jQty = Number(jmcC.jmcQty || 0);
+      return {
+        circle: d.circle,
+        loaQty: d.loaQty || 0,
+        bomQty: d.bomQty || 0,
+        jmcQty: jQty,
+        balanceSavingLoaQty: Math.max(0, (d.loaQty || 0) - jQty),
+        balanceSavingBomQty: Math.max(0, (d.bomQty || 0) - jQty)
+      };
+    });
+    const erectionSavingLoaQty = erectionSavingCircles.reduce((s: number, c: any) => s + c.balanceSavingLoaQty, 0);
+    const erectionSavingBomQty = erectionSavingCircles.reduce((s: number, c: any) => s + c.balanceSavingBomQty, 0);
+
+    // Build Stock in Books, Physical In Store & Insurance Claim / Missing Ledgers
+    const circleStockMap: Record<string, any> = {};
+    const getCircleStock = (cName: any) => {
+      const key = normalizeCircle(cName);
+      if (!circleStockMap[key]) {
+        circleStockMap[key] = {
+          circle: key,
+          inwardQty: 0,
+          invoiceQty: 0,
+          transferInQty: 0,
+          transferOutQty: 0,
+          issuedQty: 0,
+          returnedQty: 0,
+          rejectedQty: 0,
+          srtQty: 0,
+          balanceStockBooksQty: 0,
+          balancePhysicalStoreQty: 0,
+          invoiceShortQty: 0,
+          inTransitQty: 0,
+          balanceInsuranceMissingQty: 0
+        };
+      }
+      return circleStockMap[key];
+    };
+
+    inwardCircleAgg.forEach((inv: any) => {
+      const b = getCircleStock(inv._id);
+      b.inwardQty += Number(inv.inwardQty || 0);
+      b.invoiceQty += Number(inv.invoiceQty || 0);
+      b.rejectedQty += Number(inv.rejectedQty || 0);
+      b.srtQty += Number(inv.srtQty || 0);
+    });
+    tiCircleAgg.forEach((ti: any) => {
+      const b = getCircleStock(ti._id);
+      b.transferInQty += Number(ti.qty || 0);
+    });
+    toCircleAgg.forEach((to: any) => {
+      const b = getCircleStock(to._id);
+      b.transferOutQty += Number(to.qty || 0);
+    });
+    circleIssued.forEach((ci: any) => {
+      const b = getCircleStock(ci._id?.circle);
+      b.issuedQty += Number(ci.issuedQty || 0);
+    });
+
+    let totalReturnsQty = 0;
+    returnCircleAgg.forEach((ret: any) => {
+      const rQty = Number(ret.returnedQty || 0);
+      totalReturnsQty += rQty;
+      const b = getCircleStock(ret._id);
+      b.returnedQty += rQty;
+    });
+
+    const stockInsuranceCircles = Object.values(circleStockMap)
+      .map((c: any) => {
+        const books = Math.max(0, c.inwardQty + c.transferInQty - c.issuedQty - c.transferOutQty);
+        const physical = Math.max(0, books + c.returnedQty);
+        const invShort = Math.max(0, c.invoiceQty - c.inwardQty);
+        const inTransit = Math.max(0, c.transferOutQty - c.transferInQty);
+        const insMissing = invShort + c.rejectedQty + c.srtQty + inTransit;
+        return {
+          ...c,
+          balanceStockBooksQty: books,
+          balancePhysicalStoreQty: physical,
+          invoiceShortQty: invShort,
+          inTransitQty: inTransit,
+          balanceInsuranceMissingQty: insMissing
+        };
+      })
+      .sort((a: any, b: any) => b.inwardQty - a.inwardQty);
+
+    const stockBooksQty = stockInsuranceCircles.reduce((s: number, c: any) => s + c.balanceStockBooksQty, 0);
+    const stockPhysicalQty = stockInsuranceCircles.reduce((s: number, c: any) => s + c.balancePhysicalStoreQty, 0);
+    const insuranceInvoiceShortQty = stockInsuranceCircles.reduce((s: number, c: any) => s + c.invoiceShortQty, 0);
+    const insuranceInTransitQty = stockInsuranceCircles.reduce((s: number, c: any) => s + c.inTransitQty, 0);
+    const insuranceRejectedSrtQty = stockInsuranceCircles.reduce((s: number, c: any) => s + c.rejectedQty + c.srtQty, 0);
+    const insuranceMissingTotalQty = stockInsuranceCircles.reduce((s: number, c: any) => s + c.balanceInsuranceMissingQty, 0);
 
     const totalWoValue = woAgg[0]?.totalValue || 0;
     const woCount = woAgg[0]?.count || 0;
@@ -1671,6 +1913,28 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         jmcBalanceIssuedQty,
         jmcBalanceLoaQty,
         jmcCircles,
+        erection90Qty,
+        contractorBillQty,
+        erectionBalanceJmcQty,
+        erectionBalanceLoaQty,
+        erectionCircles,
+        retention30BalanceQty,
+        retention10TotalBalanceQty,
+        retentionCircles,
+        supplyShortDiInwardQty,
+        supplyShortLoaInwardQty,
+        supplyShortCircles,
+        erectionSavingLoaQty,
+        erectionSavingBomQty,
+        erectionSavingCircles,
+        totalReturnsQty,
+        stockBooksQty,
+        stockPhysicalQty,
+        insuranceInvoiceShortQty,
+        insuranceInTransitQty,
+        insuranceRejectedSrtQty,
+        insuranceMissingTotalQty,
+        stockInsuranceCircles,
         piValue: totalPIValue,
         piCount: piTotal,
         piQty: totalPIQty,

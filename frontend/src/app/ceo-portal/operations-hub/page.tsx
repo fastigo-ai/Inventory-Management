@@ -438,6 +438,13 @@ export default function OperationsHub() {
     mhrovPendingQty: 0, mhrovPendingCount: 0, mhrovBalanceDiQty: 0, mhrovBalanceInwardQty: 0, mhrovCircles: [] as any[],
     supply60Qty: 0, supply30Qty: 0, supplyBalanceMhrovQty: 0, supplyBalanceDiQty: 0, supplyBalance30Qty: 0, supplyCircles: [] as any[],
     jmcBreakdownQty: 0, jmcBreakdownCount: 0, jmcBalanceIssuedQty: 0, jmcBalanceLoaQty: 0, jmcCircles: [] as any[],
+    erection90Qty: 0, contractorBillQty: 0, erectionBalanceJmcQty: 0, erectionBalanceLoaQty: 0, erectionCircles: [] as any[],
+    retention30BalanceQty: 0, retention10TotalBalanceQty: 0, retentionCircles: [] as any[],
+    supplyShortDiInwardQty: 0, supplyShortLoaInwardQty: 0, supplyShortCircles: [] as any[],
+    erectionSavingLoaQty: 0, erectionSavingBomQty: 0, erectionSavingCircles: [] as any[],
+    totalReturnsQty: 0, stockBooksQty: 0, stockPhysicalQty: 0,
+    insuranceInvoiceShortQty: 0, insuranceInTransitQty: 0, insuranceRejectedSrtQty: 0, insuranceMissingTotalQty: 0,
+    stockInsuranceCircles: [] as any[],
     poPending: 0, poCleared: 0,
     workflow: {} as any
   });
@@ -517,6 +524,28 @@ export default function OperationsHub() {
     jmcBalanceIssuedQty: res?.kpis?.jmcBalanceIssuedQty || 0,
     jmcBalanceLoaQty: res?.kpis?.jmcBalanceLoaQty || 0,
     jmcCircles: res?.kpis?.jmcCircles || [],
+    erection90Qty: res?.kpis?.erection90Qty || 0,
+    contractorBillQty: res?.kpis?.contractorBillQty || 0,
+    erectionBalanceJmcQty: res?.kpis?.erectionBalanceJmcQty || 0,
+    erectionBalanceLoaQty: res?.kpis?.erectionBalanceLoaQty || 0,
+    erectionCircles: res?.kpis?.erectionCircles || [],
+    retention30BalanceQty: res?.kpis?.retention30BalanceQty || 0,
+    retention10TotalBalanceQty: res?.kpis?.retention10TotalBalanceQty || 0,
+    retentionCircles: res?.kpis?.retentionCircles || [],
+    supplyShortDiInwardQty: res?.kpis?.supplyShortDiInwardQty || 0,
+    supplyShortLoaInwardQty: res?.kpis?.supplyShortLoaInwardQty || 0,
+    supplyShortCircles: res?.kpis?.supplyShortCircles || [],
+    erectionSavingLoaQty: res?.kpis?.erectionSavingLoaQty || 0,
+    erectionSavingBomQty: res?.kpis?.erectionSavingBomQty || 0,
+    erectionSavingCircles: res?.kpis?.erectionSavingCircles || [],
+    totalReturnsQty: res?.kpis?.totalReturnsQty || 0,
+    stockBooksQty: res?.kpis?.stockBooksQty || 0,
+    stockPhysicalQty: res?.kpis?.stockPhysicalQty || 0,
+    insuranceInvoiceShortQty: res?.kpis?.insuranceInvoiceShortQty || 0,
+    insuranceInTransitQty: res?.kpis?.insuranceInTransitQty || 0,
+    insuranceRejectedSrtQty: res?.kpis?.insuranceRejectedSrtQty || 0,
+    insuranceMissingTotalQty: res?.kpis?.insuranceMissingTotalQty || 0,
+    stockInsuranceCircles: res?.kpis?.stockInsuranceCircles || [],
     poPending: res?.kpis?.poPending || 0,
     poCleared: res?.kpis?.poCleared || 0,
     workflow: res?.workflow || {}
@@ -2606,6 +2635,838 @@ export default function OperationsHub() {
                     </div>
                   );
                 })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Erection Bill Math & Audit Breakdown */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-violet-600" /> Erection Bill Math & Audit Breakdown
+            </div>
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-400">Balance Erection Bill:</span>
+              <span className="font-bold text-violet-700 bg-violet-50 px-2 py-0.5 rounded border border-violet-100">
+                JMC − Er 90%: {inr(apiKpis.erectionBalanceJmcQty)}
+              </span>
+              <span className="font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-100">
+                LOA − Er 90%: {inr(apiKpis.erectionBalanceLoaQty)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>JMC Done Qty</span>
+                  <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Certified Erection Base</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>LOA Qty</span>
+                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">Scope</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                  <span>− Erection (90%) Qty</span>
+                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.erection90Count} Bills</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.erection90Qty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Billed: ₹{cr(apiKpis.erection90Billed)} Cr</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-violet-50 p-3 rounded-lg border border-violet-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-violet-700 mb-1 flex items-center justify-between">
+                  <span>= Bal (JMC − Er 90%)</span>
+                  <span className="text-[9px] bg-violet-200/80 text-violet-900 px-1.5 py-0.2 rounded font-bold">JMC Unbilled</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-violet-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-violet-800">{inr(apiKpis.erectionBalanceJmcQty)}</div>
+                    <div className="text-[10px] text-violet-600 font-semibold mt-0.5">JMC Done − Erection 90%</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-purple-50 p-3 rounded-lg border border-purple-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-purple-700 mb-1 flex items-center justify-between">
+                  <span>= Bal (LOA − Er 90%)</span>
+                  <span className="text-[9px] bg-purple-200/80 text-purple-900 px-1.5 py-0.2 rounded font-bold">LOA Pending</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-purple-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-purple-800">{inr(apiKpis.erectionBalanceLoaQty)}</div>
+                    <div className="text-[10px] text-purple-600 font-semibold mt-0.5">LOA Qty − Erection 90%</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {apiKpis.erectionCircles && apiKpis.erectionCircles.length > 0 && (
+            <div className="mt-3 bg-violet-50/40 p-3 rounded-lg border border-violet-100/60 w-full text-left">
+              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-bold text-violet-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-violet-600" />
+                  Circle-Wise Erection Bill Reconciliation Ledger
+                </span>
+                <span className="text-[10px] text-slate-500 font-normal">
+                  Verified against LOA Qty, JMC Register, and Erection (90%) Invoices
+                </span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {apiKpis.erectionCircles.map((c: any, idx: number) => {
+                  const pct = c.jmcQty > 0 ? ((c.erection90Qty / c.jmcQty) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={idx} className="bg-white border border-violet-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">{pct}% vs JMC</span>
+                        </div>
+                        <div className="space-y-1 text-[11px]">
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>LOA Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>JMC Done Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.jmcQty || 0)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Erection (90%) Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.erection90Qty || 0)} <span className="text-[9px] text-slate-400">({c.erection90Count || 0})</span></span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Contractor Bill Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.contractorQty || 0)} <span className="text-[9px] text-slate-400">({c.contractorCount || 0})</span></span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-2 pt-1.5 border-t border-violet-50 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-violet-700">Bal (JMC − Er 90%):</span>
+                          <span className="text-xs font-extrabold text-violet-900">{inr(c.balanceErectionJmcQty || 0)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-purple-700">Bal (LOA − Er 90%):</span>
+                          <span className="text-xs font-extrabold text-purple-900">{inr(c.balanceErectionLoaQty || 0)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* 30% Retention & 10% Retention Math & Audit Breakdown */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-fuchsia-600" /> 30% & 10% Retention Math & Audit Breakdown
+            </div>
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-400">Balance 30% Retention:</span>
+              <span className="font-bold text-fuchsia-700 bg-fuchsia-50 px-2 py-0.5 rounded border border-fuchsia-100">
+                60% − 30%: {inr(apiKpis.retention30BalanceQty)}
+              </span>
+              <span className="font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded border border-pink-100">
+                10% Retention: {inr(apiKpis.retention10TotalBalanceQty)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>Supply (60%) Qty</span>
+                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply60Count} Bills</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply60Qty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Base for 30% Release</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-cyan-700 mb-1 flex items-center justify-between">
+                  <span>− Supply (30%) Qty</span>
+                  <span className="text-[9px] bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.supply30Count} Bills</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.supply30Qty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">30% Already Released</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-fuchsia-50 p-3 rounded-lg border border-fuchsia-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-fuchsia-700 mb-1 flex items-center justify-between">
+                  <span>= Balance 30% Retention</span>
+                  <span className="text-[9px] bg-fuchsia-200/80 text-fuchsia-900 px-1.5 py-0.2 rounded font-bold">60% − 30%</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-fuchsia-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-fuchsia-800">{inr(apiKpis.retention30BalanceQty)}</div>
+                    <div className="text-[10px] text-fuchsia-600 font-semibold mt-0.5">Pending 30% Supply Release</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>Erection (90%) Qty</span>
+                  <span className="text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.erection90Count} Bills</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.erection90Qty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">10% Held Till Handover</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-pink-50 p-3 rounded-lg border border-pink-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-pink-700 mb-1 flex items-center justify-between">
+                  <span>= Balance 10% Retention</span>
+                  <span className="text-[9px] bg-pink-200/80 text-pink-900 px-1.5 py-0.2 rounded font-bold">Handover</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-pink-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-pink-800">{inr(apiKpis.retention10TotalBalanceQty)}</div>
+                    <div className="text-[10px] text-pink-600 font-semibold mt-0.5">Supply 60% + Erection 90%</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {apiKpis.retentionCircles && apiKpis.retentionCircles.length > 0 && (
+            <div className="mt-3 bg-fuchsia-50/40 p-3 rounded-lg border border-fuchsia-100/60 w-full text-left">
+              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-bold text-fuchsia-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-fuchsia-600" />
+                  Circle-Wise 30% & 10% Retention Reconciliation Ledger
+                </span>
+                <span className="text-[10px] text-slate-500 font-normal">
+                  Verified against Client Supply Bills (60% & 30%) and Erection (90%) Invoices
+                </span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {apiKpis.retentionCircles.map((c: any, idx: number) => {
+                  const pct = c.supply60Qty > 0 ? ((c.supply30Qty / c.supply60Qty) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={idx} className="bg-white border border-fuchsia-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                          <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800">{pct}% 30% Rel.</span>
+                        </div>
+                        <div className="space-y-1 text-[11px]">
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Supply (60%) Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.supply60Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply60Count || 0})</span></span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Supply (30%) Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.supply30Qty || 0)} <span className="text-[9px] text-slate-400">({c.supply30Count || 0})</span></span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-500">
+                            <span>Erection (90%) Qty:</span>
+                            <span className="font-semibold text-slate-700">{inr(c.erection90Qty || 0)} <span className="text-[9px] text-slate-400">({c.erection90Count || 0})</span></span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-2 pt-1.5 border-t border-fuchsia-50 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-fuchsia-700">Bal 30% (60% − 30%):</span>
+                          <span className="text-xs font-extrabold text-fuchsia-900">{inr(c.balance30RetentionQty || 0)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase font-bold text-pink-700">Bal 10% Retention:</span>
+                          <span className="text-xs font-extrabold text-pink-900">{inr(c.balance10RetentionQty || 0)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Supply / Short Math & Audit Breakdown */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-rose-600" /> Supply / Short Math & Audit Breakdown
+            </div>
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-400">Balance Supply / Short:</span>
+              <span className="font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-100">
+                DI − Inward: {inr(apiKpis.supplyShortDiInwardQty)}
+              </span>
+              <span className="font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-100">
+                LOA − Inward: {inr(apiKpis.supplyShortLoaInwardQty)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">LOA Qty</div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract Supply Scope</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1 flex items-center justify-between">
+                  <span>Total DI Qty</span>
+                  <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diTotalCount} DIs</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diTotalQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Dispatched Material</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                  <span>− Store Inward Qty</span>
+                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.diInwardCount} Inwards</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.diInwardQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Received at Store</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-rose-50 p-3 rounded-lg border border-rose-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-rose-700 mb-1 flex items-center justify-between">
+                  <span>= Short (DI − Inward)</span>
+                  <span className="text-[9px] bg-rose-200/80 text-rose-900 px-1.5 py-0.2 rounded font-bold">DI Short</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-rose-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-rose-800">{inr(apiKpis.supplyShortDiInwardQty)}</div>
+                    <div className="text-[10px] text-rose-600 font-semibold mt-0.5">Dispatched Pending Inward</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-red-50 p-3 rounded-lg border border-red-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-red-700 mb-1 flex items-center justify-between">
+                  <span>= Bal (LOA − Inward)</span>
+                  <span className="text-[9px] bg-red-200/80 text-red-900 px-1.5 py-0.2 rounded font-bold">Supply Pending</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-red-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-red-800">{inr(apiKpis.supplyShortLoaInwardQty)}</div>
+                    <div className="text-[10px] text-red-600 font-semibold mt-0.5">LOA Qty − Store Inward</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {apiKpis.supplyShortCircles && apiKpis.supplyShortCircles.length > 0 && (
+            <div className="mt-3 bg-rose-50/40 p-3 rounded-lg border border-rose-100/60 w-full text-left">
+              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-bold text-rose-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-rose-600" />
+                  Circle-Wise Supply / Short Reconciliation Ledger
+                </span>
+                <span className="text-[10px] text-slate-500 font-normal">
+                  Verified against LOA Qty, Dispatch Instructions, and Store Inward Entries
+                </span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {apiKpis.supplyShortCircles.map((c: any, idx: number) => (
+                  <div key={idx} className="bg-white border border-rose-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                        <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">
+                          {c.diQty > 0 ? ((c.inwardQty / c.diQty) * 100).toFixed(1) : '0.0'}% Recv
+                        </span>
+                      </div>
+                      <div className="space-y-1 text-[11px]">
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>LOA Qty:</span>
+                          <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>Total DI Qty:</span>
+                          <span className="font-semibold text-slate-700">{inr(c.diQty || 0)}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>Store Inward Qty:</span>
+                          <span className="font-semibold text-slate-700">{inr(c.inwardQty || 0)}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-2 pt-1.5 border-t border-rose-50 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-rose-700">Short (DI − Inward):</span>
+                        <span className="text-xs font-extrabold text-rose-900">{inr(c.balanceShortDiInwardQty || 0)}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-red-700">Bal (LOA − Inward):</span>
+                        <span className="text-xs font-extrabold text-red-900">{inr(c.balanceSupplyLoaInwardQty || 0)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Erection / Saving Math & Audit Breakdown */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-lime-600" /> Erection / Saving Math & Audit Breakdown
+            </div>
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-400">Balance Erection / Saving:</span>
+              <span className="font-bold text-lime-700 bg-lime-50 px-2 py-0.5 rounded border border-lime-100">
+                LOA − JMC: {inr(apiKpis.erectionSavingLoaQty)}
+              </span>
+              <span className="font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded border border-green-100">
+                BOM − JMC: {inr(apiKpis.erectionSavingBomQty)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">LOA Qty</div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.loaTotalQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Contract LOA Qty</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">BOM Qty</div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.bomTotalQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Surveyed BOM Qty</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                  <span>− JMC Done Qty</span>
+                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Executed at Site</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-lime-50 p-3 rounded-lg border border-lime-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-lime-700 mb-1 flex items-center justify-between">
+                  <span>= Saving (LOA − JMC)</span>
+                  <span className="text-[9px] bg-lime-200/80 text-lime-900 px-1.5 py-0.2 rounded font-bold">LOA − JMC</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-lime-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-lime-800">{inr(apiKpis.erectionSavingLoaQty)}</div>
+                    <div className="text-[10px] text-lime-700 font-semibold mt-0.5">LOA Qty − JMC Done</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-green-50 p-3 rounded-lg border border-green-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-green-700 mb-1 flex items-center justify-between">
+                  <span>= Saving (BOM − JMC)</span>
+                  <span className="text-[9px] bg-green-200/80 text-green-900 px-1.5 py-0.2 rounded font-bold">BOM − JMC</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-green-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-green-800">{inr(apiKpis.erectionSavingBomQty)}</div>
+                    <div className="text-[10px] text-green-700 font-semibold mt-0.5">BOM Qty − JMC Done</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {apiKpis.erectionSavingCircles && apiKpis.erectionSavingCircles.length > 0 && (
+            <div className="mt-3 bg-lime-50/40 p-3 rounded-lg border border-lime-100/60 w-full text-left">
+              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-bold text-lime-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-lime-600" />
+                  Circle-Wise Erection / Saving Reconciliation Ledger
+                </span>
+                <span className="text-[10px] text-slate-500 font-normal">
+                  Verified against LOA Qty, BOM Qty, and JMC Executed Qty
+                </span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {apiKpis.erectionSavingCircles.map((c: any, idx: number) => (
+                  <div key={idx} className="bg-white border border-lime-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                        <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-lime-100 text-lime-800">
+                          {c.loaQty > 0 ? ((c.jmcQty / c.loaQty) * 100).toFixed(1) : '0.0'}% Done
+                        </span>
+                      </div>
+                      <div className="space-y-1 text-[11px]">
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>LOA Qty:</span>
+                          <span className="font-semibold text-slate-700">{inr(c.loaQty || 0)}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>BOM Qty:</span>
+                          <span className="font-semibold text-slate-700">{inr(c.bomQty || 0)}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>JMC Done Qty:</span>
+                          <span className="font-semibold text-slate-700">{inr(c.jmcQty || 0)}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-2 pt-1.5 border-t border-lime-50 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-lime-700">Saving (LOA − JMC):</span>
+                        <span className="text-xs font-extrabold text-lime-900">{inr(c.balanceSavingLoaQty || 0)}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-green-700">Saving (BOM − JMC):</span>
+                        <span className="text-xs font-extrabold text-green-900">{inr(c.balanceSavingBomQty || 0)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Stock in Books & Physical Store Math & Audit Breakdown */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-sky-600" /> Stock in Books & Physical Store Breakdown
+            </div>
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-100">
+                Stock in Books: {inr(apiKpis.stockBooksQty)}
+              </span>
+              <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                Physical In Store: {inr(apiKpis.stockPhysicalQty)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">Store Inward + Transfer In</div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.totalInwardQty + apiKpis.totalTransferInQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Inward: {inr(apiKpis.totalInwardQty)} + TI: {inr(apiKpis.totalTransferInQty)}</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-rose-700 mb-1">− Issued (MIN) & Transfer Out</div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.materialIssued + apiKpis.totalTransferOutQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">MIN: {inr(apiKpis.materialIssued)} + TO: {inr(apiKpis.totalTransferOutQty)}</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1">+ Contractor Returns</div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.totalReturnsQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Returned to Store</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-sky-50 p-3 rounded-lg border border-sky-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-sky-700 mb-1 flex items-center justify-between">
+                  <span>= Stock in Books</span>
+                  <span className="text-[9px] bg-sky-200/80 text-sky-900 px-1.5 py-0.2 rounded font-bold">Ledger</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-sky-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-sky-800">{inr(apiKpis.stockBooksQty)}</div>
+                    <div className="text-[10px] text-sky-600 font-semibold mt-0.5">Inward + TI − MIN − TO</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                  <span>= Physical In Store</span>
+                  <span className="text-[9px] bg-emerald-200/80 text-emerald-900 px-1.5 py-0.2 rounded font-bold">With Returns</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-emerald-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-emerald-800">{inr(apiKpis.stockPhysicalQty)}</div>
+                    <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">Books + Contractor Returns</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {apiKpis.stockInsuranceCircles && apiKpis.stockInsuranceCircles.length > 0 && (
+            <div className="mt-3 bg-sky-50/40 p-3 rounded-lg border border-sky-100/60 w-full text-left">
+              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-bold text-sky-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
+                  Circle-Wise Stock in Books & Physical Store Reconciliation Ledger
+                </span>
+                <span className="text-[10px] text-slate-500 font-normal">
+                  Verified against Store Inward, Store Transfers, Contractor Issues (MIN), and Returns
+                </span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {apiKpis.stockInsuranceCircles.map((c: any, idx: number) => (
+                  <div key={idx} className="bg-white border border-sky-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                        <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">Store</span>
+                      </div>
+                      <div className="space-y-1 text-[11px]">
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>Inward + TI:</span>
+                          <span className="font-semibold text-slate-700">{inr((c.inwardQty || 0) + (c.transferInQty || 0))}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>Issued + TO:</span>
+                          <span className="font-semibold text-slate-700">{inr((c.issuedQty || 0) + (c.transferOutQty || 0))}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>Returns:</span>
+                          <span className="font-semibold text-slate-700">{inr(c.returnedQty || 0)}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-2 pt-1.5 border-t border-sky-50 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-sky-700">Stock in Books:</span>
+                        <span className="text-xs font-extrabold text-sky-900">{inr(c.balanceStockBooksQty || 0)}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-emerald-700">Physical In Store:</span>
+                        <span className="text-xs font-extrabold text-emerald-900">{inr(c.balancePhysicalStoreQty || 0)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Insurance Claim / Missing Math & Audit Breakdown */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="text-[11px] font-bold tracking-widest uppercase text-slate-500 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-red-600" /> Insurance Claim / Missing Math & Audit Breakdown
+            </div>
+            <div className="text-xs text-slate-500 flex items-center gap-2">
+              <span className="font-medium text-slate-400">Total Claim / Missing Qty:</span>
+              <span className="font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-100">
+                {inr(apiKpis.insuranceMissingTotalQty)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">Invoice Short (Inv − Recv)</div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.insuranceInvoiceShortQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Inward Invoice vs Received</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-amber-700 mb-1">In-Transit (TO − TI)</div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.insuranceInTransitQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Transfer Out Pending Receipt</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">Rejected / SRT Qty</div>
+                {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.insuranceRejectedSrtQty)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">Marked Rejected / Short</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-red-50 p-3 rounded-lg border border-red-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-red-700 mb-1 flex items-center justify-between">
+                  <span>= Balance Claim / Missing</span>
+                  <span className="text-[9px] bg-red-200/80 text-red-900 px-1.5 py-0.2 rounded font-bold">Audit</span>
+                </div>
+                {kpiLoading ? <div className="h-6 w-24 bg-red-200/60 animate-pulse rounded"></div> : (
+                  <>
+                    <div className="text-base font-extrabold text-red-800">{inr(apiKpis.insuranceMissingTotalQty)}</div>
+                    <div className="text-[10px] text-red-600 font-semibold mt-0.5">Inv Short + Transit + Rejected</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {apiKpis.stockInsuranceCircles && apiKpis.stockInsuranceCircles.length > 0 && (
+            <div className="mt-3 bg-red-50/40 p-3 rounded-lg border border-red-100/60 w-full text-left">
+              <p className="text-[11px] text-slate-600 font-medium flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-bold text-red-900">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-red-600" />
+                  Circle-Wise Insurance Claim / Missing Reconciliation Ledger
+                </span>
+                <span className="text-[10px] text-slate-500 font-normal">
+                  Verified against Inward Invoice Shortages, Rejected/SRT, and In-Transit Transfers
+                </span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {apiKpis.stockInsuranceCircles.map((c: any, idx: number) => (
+                  <div key={idx} className="bg-white border border-red-100 rounded-lg p-2.5 shadow-sm flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
+                        <span className="font-bold text-xs text-slate-800">{c.circle} Circle</span>
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-red-100 text-red-800">Claim</span>
+                      </div>
+                      <div className="space-y-1 text-[11px]">
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>Invoice Short:</span>
+                          <span className="font-semibold text-slate-700">{inr(c.invoiceShortQty || 0)}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>In-Transit (TO − TI):</span>
+                          <span className="font-semibold text-slate-700">{inr(c.inTransitQty || 0)}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-500">
+                          <span>Rejected / SRT:</span>
+                          <span className="font-semibold text-slate-700">{inr((c.rejectedQty || 0) + (c.srtQty || 0))}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-2 pt-1.5 border-t border-red-50 flex items-center justify-between">
+                      <span className="text-[10px] uppercase font-bold text-red-700">Bal Claim / Missing:</span>
+                      <span className="text-xs font-extrabold text-red-900">{inr(c.balanceInsuranceMissingQty || 0)}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}

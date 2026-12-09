@@ -48,6 +48,9 @@ export const applyDemandQtyToWorkOrder = async (
       wo.items.find((i: any) => baseMatch(i));
 
     if (!woItem) {
+      if (requestedItem.isExtraFromMin) {
+        continue;
+      }
       throw new ApiError(400, `Item ${requestedItem.tempCode} not found in Work Order`);
     }
 

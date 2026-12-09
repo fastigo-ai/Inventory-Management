@@ -96,6 +96,62 @@ export const createDemandNote = asyncHandler(async (req: AuthRequest, res: Respo
       await applyDemandQtyToWorkOrder(payload.workOrderId, payload.drawingNumber, items, session, false);
     }
 
+    // Auto-regularize any linked MIN extra items included in this new Demand Note
+    let regularizeMinIds: string[] = [];
+    if (typeof req.body.regularizeMinIds === 'string') {
+      try {
+        regularizeMinIds = JSON.parse(req.body.regularizeMinIds);
+      } catch {
+        regularizeMinIds = [];
+      }
+    } else if (Array.isArray(req.body.regularizeMinIds)) {
+      regularizeMinIds = req.body.regularizeMinIds;
+    }
+
+    if (regularizeMinIds.length > 0 && Array.isArray(items)) {
+      const { ContractorAssignment } = await import('../contractors/contractorAssignment.schema');
+      const mins = await ContractorAssignment.find({ _id: { $in: regularizeMinIds } }).session(session);
+      for (const minDoc of mins) {
+        let changed = false;
+        minDoc.lineItems = (minDoc.lineItems || []).map((li: any) => {
+          const extra = Number(li.extraQty || 0);
+          const reg = Number(li.demandRegularizedQty || 0);
+          const unreg = extra - reg;
+          if (!li.isExtra || unreg <= 0) return li;
+
+          const matchedDnItem = items.find((di: any) =>
+            (li.itemId && di.itemId && String(li.itemId) === String(di.itemId)) ||
+            (li.tempCode && di.tempCode && String(li.tempCode) === String(di.tempCode))
+          );
+          if (!matchedDnItem || Number(matchedDnItem.demandQty || 0) <= 0) return li;
+
+          changed = true;
+          const base = typeof li.toObject === 'function' ? li.toObject() : { ...li };
+          return {
+            ...base,
+            demandQty: (Number(li.demandQty) || 0) + unreg,
+            demandRegularizedQty: extra,
+            regularizedDemandNoteNumber: demandNote.demandNoteNumber,
+            regularizedDemandNoteId: demandNote._id,
+          };
+        });
+
+        if (changed) {
+          const stillPending = (minDoc.lineItems || []).some(
+            (li: any) => li.isExtra && (Number(li.extraQty || 0) - Number(li.demandRegularizedQty || 0)) > 0
+          );
+          minDoc.extraRegularizationStatus = stillPending ? 'Partially Regularized' : 'Regularized';
+          minDoc.extraRegularizedAt = new Date();
+          minDoc.extraRegularizedBy = user._id;
+          minDoc.extraRegularizationRemarks = `Regularized via Demand Note ${demandNote.demandNoteNumber}`;
+          const linked = Array.isArray(minDoc.linkedDemandNotes) ? [...minDoc.linkedDemandNotes] : [];
+          if (!linked.includes(demandNote.demandNoteNumber)) linked.push(demandNote.demandNoteNumber);
+          minDoc.linkedDemandNotes = linked;
+          await minDoc.save({ session });
+        }
+      }
+    }
+
     await session.commitTransaction();
     session.endSession();
 

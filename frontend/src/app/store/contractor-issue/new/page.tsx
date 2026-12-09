@@ -76,6 +76,7 @@ export default function StoreContractorIssueNewPage() {
   const [contractors, setContractors] = useState<any[]>([]);
   const [stockSummary, setStockSummary] = useState<any[]>([]);
   const [demandNotes, setDemandNotes] = useState<any[]>([]);
+  const [activeCircle, setActiveCircle] = useState<string>("");
   
   // Form State
   const [contractorId, setContractorId] = useState("");
@@ -116,6 +117,7 @@ export default function StoreContractorIssueNewPage() {
     const today = new Date().toISOString().split('T')[0];
     setDemandDate(today);
     setMinDate(today);
+    if (user?.assignedCircle) setActiveCircle(user.assignedCircle);
     
     Promise.all([
       getContractors(),
@@ -167,6 +169,15 @@ export default function StoreContractorIssueNewPage() {
       setDivision(dn.division || '');
       setSubDivision(dn.subDivision || '');
       setSupervisorEngineer(dn.authorizedByEngineer || (dn.createdBy?.firstName ? `${dn.createdBy.firstName} ${dn.createdBy.lastName}` : 'Site Engineer'));
+
+      if (dn.circle && dn.circle !== activeCircle) {
+        setActiveCircle(dn.circle);
+        getStockSummary({ circle: dn.circle }).then(res => {
+          if (res?.data) {
+            setStockSummary(res.data);
+          }
+        }).catch(err => console.error('Failed to reload circle stock summary', err));
+      }
       
       if (dn.contractorName) {
         const matchedC = cList.find((c: any) => 
@@ -531,7 +542,14 @@ export default function StoreContractorIssueNewPage() {
         <div className="bg-white border border-slate-200 rounded-lg shadow-sm">
           <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row justify-between sm:items-center gap-3 rounded-t-lg">
             <div>
-              <h2 className="text-sm font-semibold text-slate-800">Materials Issued</h2>
+              <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                <span>Materials Issued</span>
+                {activeCircle && (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                    Circle: {activeCircle}
+                  </span>
+                )}
+              </h2>
               <p className="text-xs text-slate-500 mt-0.5">Issue quantities against demand note or add edge-case extra materials with LOA Sr No.</p>
             </div>
             <Button
@@ -598,10 +616,10 @@ export default function StoreContractorIssueNewPage() {
                                 <Select
                                   options={stockSummary.map(s => ({
                                     value: s.itemId,
-                                    label: `${s.description} ${s.loaSrNo ? `(LOA: ${s.loaSrNo})` : ''}`,
+                                    label: `${s.description}${s.tempCode ? ` [${s.tempCode}]` : ''}${s.loaSrNo ? ` (LOA: ${s.loaSrNo})` : ''}${s.circle ? ` - ${s.circle}` : ''}`,
                                     s
                                   }))}
-                                  value={item.itemId ? { value: item.itemId, label: item.itemName } : null}
+                                  value={item.itemId ? { value: item.itemId, label: `${item.itemName}${item.tempCode ? ` [${item.tempCode}]` : ''}` } : null}
                                   onChange={(opt: any) => {
                                     if (opt && opt.s) {
                                       updateLineItem(item.originalIndex, 'itemId', opt.s.itemId);

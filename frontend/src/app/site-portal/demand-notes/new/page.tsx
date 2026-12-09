@@ -4,7 +4,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Save, Plus, Trash2, Loader2, ArrowLeft, Search, X } from 'lucide-react';
+import { Save, Plus, Trash2, Loader2, ArrowLeft, Search, X, AlertTriangle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -12,7 +12,7 @@ import { createDemandNote, getContextData, getContextDataBatch } from '@/feature
 import { getItems } from '@/features/items/api/items.api';
 import { getContractorWorkOrderById, getContractorWorkOrders } from '@/features/contractors/api/contractorWorkOrder.api';
 import { getItemMetrics } from '@/features/items/api/items.api';
-import { getContractorAggregatedQuantities, getContractors } from '@/features/contractors/api/contractors.api';
+import { getContractorAggregatedQuantities, getContractors, getUnregularizedExtraIssues } from '@/features/contractors/api/contractors.api';
 import { ItemSelectionModal } from '@/features/site-portal/components/ItemSelectionModal';
 import { useAuthStore } from '@/shared/store/auth.store';
 import { useAuditTracker } from '@/shared/hooks/useAuditTracker';
@@ -27,6 +27,8 @@ function DemandNoteForm() {
   const [contractorsList, setContractorsList] = useState<any[]>([]);
   const [currentWorkOrder, setCurrentWorkOrder] = useState<any>(null);
   const [selectedDrawings, setSelectedDrawings] = useState<string[]>([]);
+  const [pendingExtras, setPendingExtras] = useState<any[]>([]);
+  const mergedExtraKeysRef = React.useRef<Set<string>>(new Set());
   const workOrderId = searchParams.get('workOrderId');
   
   const contractorIdParam = searchParams.get('contractorId');
@@ -141,6 +143,113 @@ function DemandNoteForm() {
     };
     fetchAllContractors();
   }, []);
+
+  useEffect(() => {
+    const circleFilter = formData.circle || user?.assignedCircle;
+    getUnregularizedExtraIssues(circleFilter ? { circle: circleFilter } : undefined)
+      .then((res: any) => {
+        const list = Array.isArray(res?.data) ? res.data : (res?.data?.unregularizedIssues || []);
+        setPendingExtras(list);
+      })
+      .catch(() => setPendingExtras([]));
+  }, [formData.circle, user?.assignedCircle]);
+
+  const contractorPendingExtras = React.useMemo(() => {
+    if (!pendingExtras.length) return [];
+    const cId = String(formData.contractorId || '').trim();
+    const cName = String(formData.contractorName || '').trim().toLowerCase();
+    if (!cId && !cName) return pendingExtras;
+    return pendingExtras.filter((a: any) => {
+      const aId = String(a.contractorId || '').trim();
+      const aName = String(a.contractorName || '').trim().toLowerCase();
+      return (cId && aId && cId === aId) || (cName && aName && cName === aName);
+    });
+  }, [pendingExtras, formData.contractorId, formData.contractorName]);
+
+  // Automatically include contractor's pending extra items into the Demand Note items list
+  useEffect(() => {
+    const cId = String(formData.contractorId || '').trim();
+    const cName = String(formData.contractorName || '').trim();
+    if ((!cId && !cName) || contractorPendingExtras.length === 0 || isFetchingWO) return;
+
+    const toAppend: any[] = [];
+    const qtyAddMap = new Map<string, { qty: number; minNo: string }>();
+
+    contractorPendingExtras.forEach((a: any) => {
+      const minNo = a.minNo || a.assignmentNumber || 'MIN';
+      (a.extraItems || []).forEach((ex: any) => {
+        const key = `${a._id}_${ex.itemId || ex.tempCode || ex.itemName}`;
+        if (mergedExtraKeysRef.current.has(key)) return;
+        mergedExtraKeysRef.current.add(key);
+
+        const exQty = Number(ex.pendingRegularizationQty ?? ex.extraQty ?? 0);
+        if (exQty <= 0) return;
+
+        const matchKey = String(ex.itemId || ex.tempCode || '').trim().toLowerCase();
+        const existingIdx = items.findIndex((it: any) =>
+          (ex.itemId && it.itemId && String(it.itemId) === String(ex.itemId)) ||
+          (ex.tempCode && it.tempCode && String(it.tempCode).toLowerCase() === String(ex.tempCode).toLowerCase())
+        );
+
+        if (existingIdx >= 0 && matchKey) {
+          const prevAdd = qtyAddMap.get(matchKey)?.qty || 0;
+          qtyAddMap.set(matchKey, { qty: prevAdd + exQty, minNo });
+        } else {
+          toAppend.push({
+            itemId: ex.itemId,
+            itemName: ex.itemName || 'Extra Item',
+            itemDescription: ex.itemName || '',
+            activity: 'Extra Issued Materials',
+            drawingNumber: selectedDrawings[0] || formData.drawingNumber || '',
+            tempCode: ex.tempCode || '',
+            loaSrNo: ex.loaSrNo || '',
+            unit: ex.unit || 'Nos',
+            totalPackageLoaQty: 0,
+            circleLoaQty: 0,
+            circleBomQty: 0,
+            loaQty: 0,
+            woQty: 0,
+            bomQty: 0,
+            alreadyIssuedQty: ex.issuedQty || 0,
+            contractorErectionRate: 0,
+            amount: 0,
+            gstType: '',
+            gstAmount: 0,
+            totalAmount: 0,
+            stockBal: 0,
+            jmcQty: 0,
+            wipQty: 0,
+            wipRequiredQty: 0,
+            miscellaneousQty: 0,
+            demandQty: exQty,
+            balBomQty: 0,
+            isExtraFromMin: true,
+            extraFromMinNo: minNo,
+            isLoadingContext: false,
+          });
+        }
+      });
+    });
+
+    if (qtyAddMap.size > 0 || toAppend.length > 0) {
+      setItems((prev) => {
+        const updated = prev.map((it: any) => {
+          const k1 = String(it.itemId || '').trim().toLowerCase();
+          const k2 = String(it.tempCode || '').trim().toLowerCase();
+          const hit = qtyAddMap.get(k1) || qtyAddMap.get(k2);
+          if (!hit) return it;
+          return {
+            ...it,
+            demandQty: (Number(it.demandQty) || 0) + hit.qty,
+            isExtraFromMin: true,
+            extraFromMinNo: hit.minNo,
+          };
+        });
+        return [...updated, ...toAppend];
+      });
+      toast.info(`Auto-added pending extra item(s) issued to ${formData.contractorName || 'contractor'} into this Demand Note.`);
+    }
+  }, [contractorPendingExtras, formData.contractorId, formData.contractorName, isFetchingWO]);
 
   useEffect(() => {
     // If URL params are present, auto-fill formData
@@ -720,6 +829,9 @@ function DemandNoteForm() {
         data.append('authorizedByEngineer', formData.authorizedByEngineer);
       }
       data.append('items', JSON.stringify(itemsToSave));
+      if (contractorPendingExtras.length > 0) {
+        data.append('regularizeMinIds', JSON.stringify(contractorPendingExtras.map((a: any) => a._id)));
+      }
       if (file) {
         data.append('file', file);
       }
@@ -770,6 +882,24 @@ function DemandNoteForm() {
           Submit for Approval
         </Button>
       </div>
+
+      {contractorPendingExtras.length > 0 && (
+        <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col gap-2">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-sm font-bold text-amber-950">
+                Extra Material Issued — Action Required ({contractorPendingExtras.length} MIN{contractorPendingExtras.length > 1 ? 's' : ''})
+              </p>
+              <p className="text-xs text-amber-800 mt-0.5">
+                {formData.contractorName
+                  ? `Extra material was issued to ${formData.contractorName} via ${contractorPendingExtras.map((a: any) => a.minNo || a.assignmentNumber).join(', ')}. Those extra item(s) have been automatically added to this Demand Note below — submit to regularize.`
+                  : `Extra material is pending regularization in ${formData.circle || user?.assignedCircle || 'this circle'} (${contractorPendingExtras.map((a: any) => `${a.contractorName} — ${a.minNo || a.assignmentNumber}`).join('; ')}). Select the contractor to auto-include their extra items in this Demand Note.`}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-6">
         <h3 className="text-lg font-semibold text-slate-800">General Information</h3>
@@ -1140,6 +1270,11 @@ function DemandNoteForm() {
                         {item.drawingNumber && (
                           <span className="inline-block mt-0.5 text-[10px] font-semibold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
                             Drawing: {item.drawingNumber}
+                          </span>
+                        )}
+                        {item.isExtraFromMin && (
+                          <span className="inline-block mt-0.5 ml-1 text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                            Extra via {item.extraFromMinNo || 'MIN'}
                           </span>
                         )}
                         {item.isLoadingContext && <Loader2 className="w-4 h-4 animate-spin text-indigo-500 mt-2" />}

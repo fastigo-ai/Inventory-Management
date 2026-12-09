@@ -289,10 +289,10 @@ export default function DemandNotesList() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {unregularizedExtras.map((assignment: any) => {
-              const extraItems = (assignment.lineItems || []).filter((item: any) => 
+              const extraItems = assignment.extraItems || (assignment.lineItems || []).filter((item: any) => 
                 item.isExtra || (Number(item.quantity) > Number(item.demandQty || 0))
               );
-              const contractor = assignment.contractorId?.name || assignment.contractorId?.dynamicData?.displayName || assignment.contractorFarmName || 'Contractor';
+              const contractor = assignment.contractorName || assignment.contractorId?.name || assignment.contractorId?.dynamicData?.displayName || assignment.contractorFarmName || 'Contractor';
               const minNumber = assignment.minNo || assignment.assignmentNumber;
 
               return (

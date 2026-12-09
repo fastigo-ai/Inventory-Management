@@ -219,9 +219,19 @@ export default function ApprovalsDashboardPage() {
                         </>
                       ) : (
                         <>
-                          <span className="font-semibold">{bill.billingCategory || 'Contractor Bill'}</span>
+                          <span className="font-semibold text-slate-900">
+                            {bill.contractorId?.dynamicData?.companyName ||
+                              bill.contractorId?.dynamicData?.displayName ||
+                              bill.contractorId?.dynamicData?.contractorName ||
+                              bill.contractorId?.dynamicData?.firmName ||
+                              bill.contractorId?.dynamicData?.name ||
+                              bill.contractorId?.name ||
+                              bill.contractorId?.vendorName ||
+                              bill.legacyMetadata?.billedBy ||
+                              'Multiple Contractors'}
+                          </span>
                           <div className="text-xs text-slate-500">
-                            {bill.contractorId?.name || bill.legacyMetadata?.billedBy || 'Multiple Contractors'} • {bill.stage}
+                            {bill.billingCategory || 'Contractor Bill'} • {bill.stage}
                           </div>
                         </>
                       )}

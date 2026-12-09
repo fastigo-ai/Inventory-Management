@@ -26,6 +26,7 @@ function DemandNoteForm() {
   const { trackAction } = useAuditTracker();
   const [contractorsList, setContractorsList] = useState<any[]>([]);
   const [currentWorkOrder, setCurrentWorkOrder] = useState<any>(null);
+  const [selectedDrawings, setSelectedDrawings] = useState<string[]>([]);
   const workOrderId = searchParams.get('workOrderId');
   
   const contractorIdParam = searchParams.get('contractorId');
@@ -99,7 +100,8 @@ function DemandNoteForm() {
         if (actQ && !(item.activity || '').toLowerCase().includes(actQ)) return false;
         if (tempQ && !(item.tempCode || '').toLowerCase().includes(tempQ)) return false;
         if (loaQ && !(item.loaSrNo || '').toLowerCase().includes(loaQ)) return false;
-        if (formData.drawingNumber && item.drawingNumber && item.drawingNumber !== formData.drawingNumber) return false;
+        if (selectedDrawings.length > 0 && item.drawingNumber && !selectedDrawings.includes(item.drawingNumber)) return false;
+        if (selectedDrawings.length === 0 && formData.drawingNumber && item.drawingNumber && item.drawingNumber !== formData.drawingNumber) return false;
         return true;
       });
 
@@ -109,7 +111,7 @@ function DemandNoteForm() {
       acc[act].push(entry);
       return acc;
     }, {} as Record<string, { item: any; idx: number }[]>);
-  }, [items, searchFilters, formData.drawingNumber]);
+  }, [items, searchFilters, formData.drawingNumber, selectedDrawings]);
 
   useEffect(() => {
     // Prefill package and circle from user profile if not overridden by URL params
@@ -256,17 +258,22 @@ function DemandNoteForm() {
         if (res && res.data && res.data.length > 0) {
           setCurrentWorkOrder(res.data[0]);
           if (res.data[0].drawings && res.data[0].drawings.length > 0) {
+            const firstD = res.data[0].drawings[0];
+            setSelectedDrawings([firstD.drawingNumber]);
             setFormData(prev => ({
               ...prev,
-              drawingNumber: res.data[0].drawings[0].drawingNumber,
-              division: res.data[0].drawings[0].division,
-              subDivision: res.data[0].drawings[0].subDivision,
-              location: res.data[0].drawings[0].location,
-              subcircle: formatSubcircle(res.data[0].subcircle || res.data[0].drawings[0].subcircle || ''),
+              drawingNumber: firstD.drawingNumber,
+              division: firstD.division,
+              subDivision: firstD.subDivision,
+              location: firstD.location,
+              subcircle: formatSubcircle(res.data[0].subcircle || firstD.subcircle || ''),
             }));
+          } else {
+            setSelectedDrawings([]);
           }
         } else {
           setCurrentWorkOrder(null);
+          setSelectedDrawings([]);
         }
       }).catch(err => console.error("Failed to fetch WO", err));
     }
@@ -298,6 +305,9 @@ function DemandNoteForm() {
       const res = await getContractorWorkOrderById(id);
       if (res.success) {
         const wo = res.data;
+        setCurrentWorkOrder(wo);
+        const firstD = wo.drawings && wo.drawings.length > 0 ? wo.drawings[0] : null;
+        setSelectedDrawings(firstD ? [firstD.drawingNumber] : []);
         setFormData(prev => ({
           ...prev,
           contractorId: wo.contractorId?._id || wo.contractorId || '',
@@ -700,6 +710,9 @@ function DemandNoteForm() {
       data.append('subcircle', formData.subcircle || '');
       data.append('remarks', formData.remarks);
       data.append('drawingNumber', formData.drawingNumber || '');
+      if (selectedDrawings.length > 0) {
+        data.append('drawingNumbers', JSON.stringify(selectedDrawings));
+      }
       data.append('package', formData.package);
       data.append('circle', formData.circle);
       data.append('status', formData.status);
@@ -834,28 +847,82 @@ function DemandNoteForm() {
             </div>
           )}
           <div className="md:col-span-1 lg:col-span-1">
-            <label className="text-sm font-medium text-slate-700 block mb-1">Drawing Number <span className="text-red-500">*</span></label>
-            {currentWorkOrder?.drawings ? (
-              <select
-                value={formData.drawingNumber}
-                onChange={e => {
-                  const drawing = currentWorkOrder.drawings.find((d: any) => d.drawingNumber === e.target.value);
-                  setFormData({
-                    ...formData, 
-                    drawingNumber: e.target.value,
-                    division: drawing?.division || '',
-                    subDivision: drawing?.subDivision || '',
-                    location: drawing?.location || ''
-                  });
-                }}
-                className="flex h-10 w-full rounded-md border border-slate-300 bg-transparent px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 bg-white"
-                required
-              >
-                <option value="">Select Drawing</option>
-                {currentWorkOrder.drawings.map((d: any) => (
-                  <option key={d.drawingNumber} value={d.drawingNumber}>{d.drawingNumber}</option>
-                ))}
-              </select>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-sm font-medium text-slate-700">
+                Drawing Number <span className="text-red-500">*</span>
+                {currentWorkOrder?.drawings?.length > 0 && (
+                  <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                    {selectedDrawings.length}/{currentWorkOrder.drawings.length}
+                  </span>
+                )}
+              </label>
+              {currentWorkOrder?.drawings?.length > 0 && (
+                <div className="flex items-center gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allNums = currentWorkOrder.drawings.map((d: any) => d.drawingNumber);
+                      const uniqJoin = (vals: any[]) => Array.from(new Set(vals.map((v: any) => String(v || '').trim()).filter(Boolean))).join(', ');
+                      setSelectedDrawings(allNums);
+                      setFormData(prev => ({
+                        ...prev,
+                        drawingNumber: allNums.join(', '),
+                        division: uniqJoin(currentWorkOrder.drawings.map((d: any) => d.division)),
+                        subDivision: uniqJoin(currentWorkOrder.drawings.map((d: any) => d.subDivision)),
+                        location: uniqJoin(currentWorkOrder.drawings.map((d: any) => d.location)),
+                      }));
+                    }}
+                    className="text-indigo-600 hover:text-indigo-800 font-semibold"
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDrawings([]);
+                      setFormData(prev => ({ ...prev, drawingNumber: '', division: '', subDivision: '', location: '' }));
+                    }}
+                    className="text-slate-500 hover:text-slate-700 font-medium"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+            </div>
+            {currentWorkOrder?.drawings?.length > 0 ? (
+              <div className="max-h-28 overflow-y-auto rounded-md border border-slate-300 bg-white p-1.5 space-y-1">
+                {currentWorkOrder.drawings.map((d: any) => {
+                  const checked = selectedDrawings.includes(d.drawingNumber);
+                  return (
+                    <label
+                      key={d.drawingNumber}
+                      className={`flex items-center gap-2 px-2 py-1 rounded text-xs cursor-pointer transition-colors ${checked ? 'bg-indigo-50 text-indigo-900 font-semibold' : 'hover:bg-slate-50 text-slate-700'}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          const next = checked
+                            ? selectedDrawings.filter(num => num !== d.drawingNumber)
+                            : [...selectedDrawings, d.drawingNumber];
+                          const matched = currentWorkOrder.drawings.filter((dw: any) => next.includes(dw.drawingNumber));
+                          const uniqJoin = (vals: any[]) => Array.from(new Set(vals.map((v: any) => String(v || '').trim()).filter(Boolean))).join(', ');
+                          setSelectedDrawings(next);
+                          setFormData(prev => ({
+                            ...prev,
+                            drawingNumber: next.join(', '),
+                            division: uniqJoin(matched.map((dw: any) => dw.division)),
+                            subDivision: uniqJoin(matched.map((dw: any) => dw.subDivision)),
+                            location: uniqJoin(matched.map((dw: any) => dw.location)),
+                          }));
+                        }}
+                        className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span className="truncate">{d.drawingNumber}{d.location ? ` (${d.location})` : ''}</span>
+                    </label>
+                  );
+                })}
+              </div>
             ) : (
               <Input value={formData.drawingNumber} onChange={e => setFormData({...formData, drawingNumber: e.target.value})} required />
             )}
@@ -1070,6 +1137,11 @@ function DemandNoteForm() {
                         <div className="font-medium text-slate-800 max-w-[200px] truncate" title={item.itemName || 'Unknown Item'}>
                           {item.itemName || 'Unknown Item'}
                         </div>
+                        {item.drawingNumber && (
+                          <span className="inline-block mt-0.5 text-[10px] font-semibold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                            Drawing: {item.drawingNumber}
+                          </span>
+                        )}
                         {item.isLoadingContext && <Loader2 className="w-4 h-4 animate-spin text-indigo-500 mt-2" />}
                       </td>
                       <td className="px-4 py-3 text-sm text-slate-600 truncate max-w-[150px] dn-new-act dn-sticky-bg-white" title={item.activity}>{item.activity || 'N/A'}</td>

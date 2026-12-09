@@ -79,6 +79,7 @@ export const createDemandNote = asyncHandler(async (req: AuthRequest, res: Respo
   const payload = {
     ...req.body,
     items,
+    drawingNumbers: typeof req.body.drawingNumbers === 'string' ? (() => { try { return JSON.parse(req.body.drawingNumbers); } catch { return req.body.drawingNumbers.split(',').map((s: string) => s.trim()).filter(Boolean); } })() : (Array.isArray(req.body.drawingNumbers) ? req.body.drawingNumbers : String(req.body.drawingNumber || '').split(',').map((s: string) => s.trim()).filter(Boolean)),
     demandNoteNumber,
     createdBy: user._id,
     package: finalPackage,

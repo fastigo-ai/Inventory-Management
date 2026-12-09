@@ -5,6 +5,7 @@ export interface IDemandNoteItem {
   itemName: string;
   itemDescription?: string;
   activity?: string;
+  drawingNumber?: string;
   tempCode?: string;
   loaSrNo?: string;
   unit?: string;
@@ -43,6 +44,7 @@ export interface IDemandNote extends Document {
   location?: string;
   subcircle?: string;
   drawingNumber: string;
+  drawingNumbers?: string[];
   status: 'Draft' | 'Pending PM Approval' | 'Pending PD Approval' | 'Approved' | 'Rejected' | 'Fulfilled' | 'Revision Required' | 'Cancelled';
   authorizedByEngineer?: string;
   remarks?: string;
@@ -71,6 +73,7 @@ const demandNoteItemSchema = new Schema<IDemandNoteItem>({
   itemName: { type: String, required: true },
   itemDescription: { type: String },
   activity: { type: String },
+  drawingNumber: { type: String },
   tempCode: { type: String },
   loaSrNo: { type: String },
   unit: { type: String },
@@ -110,6 +113,7 @@ const demandNoteSchema = new Schema<IDemandNote>(
     location: { type: String },
     subcircle: { type: String },
     drawingNumber: { type: String, required: true },
+    drawingNumbers: [{ type: String }],
     status: {
       type: String,
       enum: ['Draft', 'Pending PM Approval', 'Pending PD Approval', 'Approved', 'Rejected', 'Fulfilled', 'Revision Required', 'Cancelled'],

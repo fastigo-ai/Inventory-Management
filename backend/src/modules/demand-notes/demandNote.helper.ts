@@ -12,14 +12,26 @@ export const applyDemandQtyToWorkOrder = async (
   const wo = await ContractorWorkOrder.findById(workOrderId).session(session);
   if (!wo) throw new ApiError(404, 'Work Order not found');
 
-  const drawingExists = wo.drawings.some((d: any) => d.drawingNumber === drawingNumber);
-  if (!drawingExists) {
-    throw new ApiError(400, `Drawing Number ${drawingNumber} not found on Work Order`);
+  const woDrawingSet = new Set((wo.drawings || []).map((d: any) => String(d.drawingNumber).trim()));
+  const headerDrawings = String(drawingNumber || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  for (const hd of headerDrawings) {
+    if (!woDrawingSet.has(hd)) {
+      throw new ApiError(400, `Drawing Number ${hd} not found on Work Order`);
+    }
   }
 
   for (const requestedItem of itemsToDemand) {
     const qtyChange = Number(requestedItem.demandQty) || 0;
     if (qtyChange === 0) continue;
+
+    const itemDrawing = String(requestedItem.drawingNumber || headerDrawings[0] || drawingNumber || '').trim();
+    if (requestedItem.drawingNumber && !woDrawingSet.has(itemDrawing)) {
+      throw new ApiError(400, `Drawing Number ${itemDrawing} not found on Work Order`);
+    }
 
     const actualChange = isReverting ? -qtyChange : qtyChange;
 
@@ -31,7 +43,7 @@ export const applyDemandQtyToWorkOrder = async (
 
     // Prefer exact drawingNumber match; fallback to untagged legacy WO items (no drawingNumber on item)
     const woItem =
-      wo.items.find((i: any) => baseMatch(i) && i.drawingNumber && i.drawingNumber === drawingNumber) ||
+      wo.items.find((i: any) => baseMatch(i) && i.drawingNumber && String(i.drawingNumber).trim() === itemDrawing) ||
       wo.items.find((i: any) => baseMatch(i) && !i.drawingNumber) ||
       wo.items.find((i: any) => baseMatch(i));
 

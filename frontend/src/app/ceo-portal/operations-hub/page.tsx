@@ -73,16 +73,17 @@ function build(b: any, i: number) {
   const db = b[9] || {};
   const it: any = {
     uid: db.itemId || `static-${i}`,
-    sr: db.loaSerialNo || (i + 1),
-    code: b[8] || ('TC-' + (1001 + i)),
-    name: b[0],
-    cat: b[1],
-    pkg: b[2],
-    circle: b[3],
-    subcircle: db.subcircle || db.subCircle || '',
-    unit: db.unit || b[4] || 'Nos',
-    rate: db.rate || b[5] || 0,
-    loa: b[6],
+    sr: db.loaSerialNo || (i + 1), 
+    loaSrNo: db.loaSerialNo || db.loaSrNo || '',
+    code: b[8] || ('TC-' + (1001 + i)), 
+    name: b[0], 
+    cat: b[1], 
+    pkg: b[2], 
+    circle: b[3], 
+    subcircle: db.subcircle || db.subCircle || '', 
+    unit: db.unit || b[4] || 'Nos', 
+    rate: db.rate || b[5] || 0, 
+    loa: b[6], 
     bom: b[7],
     stock: 0,
     date: Date.now()
@@ -314,6 +315,7 @@ const SUBS = [
 const STATIC = [
   { id: 'select', label: '', type: 'checkbox', isSticky: true, defaultW: 38, cls: 'text-center sticky z-10' },
   { id: 'sr', label: 'Sr. No.', type: 'sr', isSticky: true, defaultW: 52, cls: 'text-center sticky z-10' },
+  { id: 'loaSrNo', label: 'LOA Sr. No.', type: 'tcode', isSticky: true, defaultW: 90, cls: 'sticky z-10' },
   { id: 'code', label: 'Temp code', type: 'tcode', isSticky: true, defaultW: 100, cls: 'sticky z-10' },
   { id: 'name', label: 'Item name', type: 'name', isSticky: true, defaultW: 240, cls: 'sticky z-10' },
   { id: 'loa', label: 'LOA qty', type: 'qty', isSticky: true, defaultW: 90, cls: 'sticky z-10' },
@@ -447,7 +449,7 @@ export default function OperationsHub() {
     erection90Qty: 0, contractorBillQty: 0, erectionBalanceJmcQty: 0, erectionBalanceLoaQty: 0, erectionCircles: [] as any[],
     retention30BalanceQty: 0, retention10TotalBalanceQty: 0, retentionCircles: [] as any[],
     supplyShortDiInwardQty: 0, supplyShortLoaInwardQty: 0, supplyShortCircles: [] as any[],
-    erectionSavingLoaQty: 0, erectionSavingBomQty: 0, erectionSavingCircles: [] as any[],
+    erectionSavingLoaQty: 0, erectionSavingBomQty: 0, erectionSavingJmcErectedQty: 0, erectionSavingCircles: [] as any[],
     totalReturnsQty: 0, stockBooksQty: 0, stockPhysicalQty: 0,
     insuranceInvoiceShortQty: 0, insuranceInTransitQty: 0, insuranceRejectedSrtQty: 0, insuranceMissingTotalQty: 0,
     stockInsuranceCircles: [] as any[],
@@ -552,6 +554,7 @@ export default function OperationsHub() {
     supplyShortCircles: res?.kpis?.supplyShortCircles || [],
     erectionSavingLoaQty: res?.kpis?.erectionSavingLoaQty || 0,
     erectionSavingBomQty: res?.kpis?.erectionSavingBomQty || 0,
+    erectionSavingJmcErectedQty: res?.kpis?.erectionSavingJmcErectedQty || 0,
     erectionSavingCircles: res?.kpis?.erectionSavingCircles || [],
     totalReturnsQty: res?.kpis?.totalReturnsQty || 0,
     stockBooksQty: res?.kpis?.stockBooksQty || 0,
@@ -803,7 +806,7 @@ export default function OperationsHub() {
     return offset;
   };
 
-  // Aggregate filtered items Temp Code wise
+  // Aggregate filtered items: Temp Code wise in Item view, Activity + Temp Code + LOA Sr No wise in Activity view
   const aggregatedItems = useMemo(() => {
     const map = new Map<string, any>();
 
@@ -811,13 +814,17 @@ export default function OperationsHub() {
       const tc = String(it.code || '').trim();
       if (!tc) continue;
 
-      const key = tc;
+      const act = String(it.cat || 'Other').trim();
+      const loaSr = String(it.loaSrNo || '').trim();
+      const key = viewType === 'activity' ? `${act}::${tc}::${loaSr}` : tc;
 
       if (!map.has(key)) {
         map.set(key, {
           ...it,
-          uid: `tc-${tc}`,
+          uid: viewType === 'activity' ? `act-${act}-tc-${tc}-loa-${loaSr}` : `tc-${tc}`,
           code: tc,
+          loaSrNo: loaSr,
+          loaSrNosSet: new Set<string>(loaSr ? [loaSr] : []),
           name: it.name,
           cat: it.cat || 'Other',
           pkg: it.pkg,
@@ -861,6 +868,7 @@ export default function OperationsHub() {
 
       const grp = map.get(key)!;
       grp._itemCount++;
+      if (it.loaSrNo) grp.loaSrNosSet.add(String(it.loaSrNo).trim());
       if (it.circle) grp.circlesSet.add(it.circle);
       if (it.pkg) grp.pkgsSet.add(it.pkg);
       if (Array.isArray(it.contractors)) {
@@ -921,6 +929,11 @@ export default function OperationsHub() {
     const aggregatedList = Array.from(map.values()).map(grp => {
       const stock = Math.max(0, grp._invQty - grp._issuedQty + grp._returnedQty);
       grp.stock = stock;
+      if (grp.loaSrNosSet && grp.loaSrNosSet.size > 0) {
+        grp.loaSrNo = Array.from(grp.loaSrNosSet as Set<string>)
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+          .join(', ');
+      }
 
       const circlesArr = Array.from(grp.circlesSet as Set<string>);
       if (f.circle !== 'All') {
@@ -1006,8 +1019,18 @@ export default function OperationsHub() {
       return grp;
     });
 
-    // Sort numerically by temp code
+    // Sort by LOA Sr No in Activity view, or Temp Code in Item view
     aggregatedList.sort((a, b) => {
+      if (viewType === 'activity') {
+        const lA = String(a.loaSrNo || '').trim();
+        const lB = String(b.loaSrNo || '').trim();
+        if (lA && lB) {
+          const cmp = lA.localeCompare(lB, undefined, { numeric: true });
+          if (cmp !== 0) return cmp;
+        } else if (lA || lB) {
+          return lA ? -1 : 1;
+        }
+      }
       const numA = parseInt(String(a.code || '').replace(/\D/g, ''), 10) || 0;
       const numB = parseInt(String(b.code || '').replace(/\D/g, ''), 10) || 0;
       if (numA !== numB) return numA - numB;
@@ -1020,7 +1043,7 @@ export default function OperationsHub() {
     });
 
     return aggregatedList;
-  }, [filteredItems, f.circle]);
+  }, [filteredItems, f.circle, viewType]);
 
   const sortedRows = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -1059,7 +1082,35 @@ export default function OperationsHub() {
       if (!groups[cat]) groups[cat] = [];
       groups[cat].push(it);
     });
-    return Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    const minLoaOf = (arr: any[]) => {
+      let min = Number.MAX_SAFE_INTEGER;
+      for (const it of arr) {
+        const n = parseInt(String(it.loaSrNo || '').replace(/\D/g, ''), 10);
+        if (!isNaN(n) && n < min) min = n;
+      }
+      return min;
+    };
+    return Object.entries(groups)
+      .map(([cat, arr]) => [
+        cat,
+        arr.slice().sort((a: any, b: any) => {
+          const lA = String(a.loaSrNo || '').trim();
+          const lB = String(b.loaSrNo || '').trim();
+          if (lA && lB) {
+            const cmp = lA.localeCompare(lB, undefined, { numeric: true });
+            if (cmp !== 0) return cmp;
+          } else if (lA || lB) {
+            return lA ? -1 : 1;
+          }
+          return String(a.code || '').localeCompare(String(b.code || ''), undefined, { numeric: true });
+        }),
+      ] as [string, typeof sortedRows])
+      .sort((a, b) => {
+        const mA = minLoaOf(a[1]);
+        const mB = minLoaOf(b[1]);
+        if (mA !== mB) return mA - mB;
+        return a[0].localeCompare(b[0], undefined, { numeric: true });
+      });
   }, [sortedRows, viewType]);
 
   const total = viewType === 'item' ? sortedRows.length : (groupedRows?.length || 0);
@@ -3148,10 +3199,13 @@ export default function OperationsHub() {
                   <span className="font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded border border-green-100">
                     BOM − JMC: {inr(apiKpis.erectionSavingBomQty)}
                   </span>
+                  <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                    JMC − Erected: {inr(apiKpis.erectionSavingJmcErectedQty)}
+                  </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
                 <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
                   <div>
                     <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">LOA Qty</div>
@@ -3176,20 +3230,20 @@ export default function OperationsHub() {
                   </div>
                 </div>
 
-                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
-                  <div>
-                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
-                      <span>− JMC Done Qty</span>
-                      <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
+                    <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between">
+                      <div>
+                        <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                          <span>JMC Done Qty</span>
+                          <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded font-semibold">{apiKpis.jmcBreakdownCount} JMCs</span>
+                        </div>
+                        {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
+                          <>
+                            <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
+                            <div className="text-[10px] text-slate-500 font-medium mt-0.5">Erected Qty: {inr(apiKpis.erection90Qty)}</div>
+                          </>
+                        )}
+                      </div>
                     </div>
-                    {kpiLoading ? <div className="h-6 w-20 bg-slate-200 animate-pulse rounded"></div> : (
-                      <>
-                        <div className="text-base font-extrabold text-slate-800">{inr(apiKpis.jmcBreakdownQty)}</div>
-                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Executed at Site</div>
-                      </>
-                    )}
-                  </div>
-                </div>
 
                 <div className="bg-lime-50 p-3 rounded-lg border border-lime-200 shadow-2xs flex flex-col justify-between">
                   <div>
@@ -3216,6 +3270,21 @@ export default function OperationsHub() {
                       <>
                         <div className="text-base font-extrabold text-green-800">{inr(apiKpis.erectionSavingBomQty)}</div>
                         <div className="text-[10px] text-green-700 font-semibold mt-0.5">BOM Qty − JMC Done</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-200 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 mb-1 flex items-center justify-between">
+                      <span>= Bal (JMC − Erected)</span>
+                      <span className="text-[9px] bg-emerald-200/80 text-emerald-900 px-1.5 py-0.2 rounded font-bold">JMC − Er</span>
+                    </div>
+                    {kpiLoading ? <div className="h-6 w-24 bg-emerald-200/60 animate-pulse rounded"></div> : (
+                      <>
+                        <div className="text-base font-extrabold text-emerald-800">{inr(apiKpis.erectionSavingJmcErectedQty)}</div>
+                        <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">JMC − Erected Qty</div>
                       </>
                     )}
                   </div>
@@ -3256,6 +3325,10 @@ export default function OperationsHub() {
                               <span>JMC Done Qty:</span>
                               <span className="font-semibold text-slate-700">{inr(c.jmcQty || 0)}</span>
                             </div>
+                            <div className="flex justify-between items-center text-slate-500">
+                              <span>Erected Qty:</span>
+                              <span className="font-semibold text-slate-700">{inr(c.erectedQty || 0)}</span>
+                            </div>
                           </div>
                         </div>
                         <div className="mt-2 pt-1.5 border-t border-lime-50 space-y-1">
@@ -3266,6 +3339,10 @@ export default function OperationsHub() {
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] uppercase font-bold text-green-700">Saving (BOM − JMC):</span>
                             <span className="text-xs font-extrabold text-green-900">{inr(c.balanceSavingBomQty || 0)}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] uppercase font-bold text-emerald-700">Bal (JMC − Erected):</span>
+                            <span className="text-xs font-extrabold text-emerald-900">{inr(c.balanceSavingJmcErectedQty || 0)}</span>
                           </div>
                         </div>
                       </div>

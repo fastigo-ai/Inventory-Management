@@ -3,6 +3,7 @@ import { ItemSummary } from './summary.schema';
 import { SummaryService } from './summary.service';
 import { PurchaseOrder } from '../../purchases/purchaseOrder.schema';
 import { PurchaseInvoice } from '../../purchases/purchaseInvoice.schema';
+import { Contractor } from '../../contractors/contractor.schema';
 import { ContractorAssignment } from '../../contractors/contractorAssignment.schema';
 import { ContractorInvoice } from '../../contractor-billing/contractorInvoice.schema';
 import { ClientBill } from '../../client-billing/clientBill.schema';
@@ -1589,11 +1590,30 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     ];
   }
 
-  const assignContractors = await ContractorAssignment.distinct('contractorFarmName', dropdownFilter);
-  const returnContractors = await ContractorReturn.distinct('contractorFarmName', dropdownFilter);
-  const contractorList = Array.from(new Set([...assignContractors, ...returnContractors]))
+  const [assignContractors, returnContractors, assignContractorIds, returnContractorIds] = await Promise.all([
+    ContractorAssignment.distinct('contractorFarmName', dropdownFilter),
+    ContractorReturn.distinct('contractorFarmName', dropdownFilter),
+    ContractorAssignment.distinct('contractorId', dropdownFilter),
+    ContractorReturn.distinct('contractorId', dropdownFilter)
+  ]);
+  const allLinkedIds = Array.from(new Set([...assignContractorIds, ...returnContractorIds].filter(Boolean)));
+  const linkedContractorDocs = allLinkedIds.length > 0
+    ? await Contractor.find({ _id: { $in: allLinkedIds } }).select('name farmName dynamicData').lean()
+    : [];
+  const linkedContractorNames = linkedContractorDocs.map((c: any) =>
+    c.dynamicData?.companyName ||
+    c.dynamicData?.displayName ||
+    c.dynamicData?.contractorName ||
+    c.dynamicData?.firmName ||
+    c.dynamicData?.name ||
+    c.farmName ||
+    c.name ||
+    ''
+  );
+  const contractorList = Array.from(new Set([...assignContractors, ...returnContractors, ...linkedContractorNames]))
+    .map(n => String(n || '').trim())
     .filter(Boolean)
-    .sort((a, b) => (a as string).localeCompare(b as string));
+    .sort((a, b) => a.localeCompare(b));
 
   // 2. Filter master items by circle and search
   const itemFilter: any = { isDeleted: { $ne: true } };
@@ -1728,21 +1748,50 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
 
   // 3. Aggregate Contractor Assignments (Issued Qty)
   const assignFilter: any = { status: { $ne: 'Cancelled' } };
+  const assignAnd: any[] = [];
+  let matchingContractorIds: any[] = [];
+  let contractorNameRegex: RegExp | null = null;
+
   if (contractorName && contractorName !== 'all') {
-    assignFilter.contractorFarmName = { $regex: new RegExp(`^${contractorName.toString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') };
+    const escapedCName = contractorName.toString().trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    contractorNameRegex = new RegExp(`^${escapedCName}$`, 'i');
+    const matchedContractors = await Contractor.find({
+      $or: [
+        { name: contractorNameRegex },
+        { farmName: contractorNameRegex },
+        { 'dynamicData.displayName': contractorNameRegex },
+        { 'dynamicData.companyName': contractorNameRegex },
+        { 'dynamicData.contractorName': contractorNameRegex },
+        { 'dynamicData.firmName': contractorNameRegex },
+        { 'dynamicData.name': contractorNameRegex }
+      ]
+    }).select('_id').lean();
+    matchingContractorIds = matchedContractors.map(c => c._id);
+
+    assignAnd.push({
+      $or: [
+        { contractorFarmName: contractorNameRegex },
+        ...(matchingContractorIds.length > 0 ? [{ contractorId: { $in: matchingContractorIds } }] : [])
+      ]
+    });
   }
   let transLocMatch = store && store !== 'all' ? store : (circle && circle !== 'all' ? circle : null);
   if (transLocMatch) {
     const expanded = expandCircle(transLocMatch as string);
     const cMatch = expanded && expanded.length > 0 ? expanded.join('|') : transLocMatch.toString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const cRegex = new RegExp(`(${cMatch})`, 'i');
-    assignFilter.$or = [
-      { location: cRegex },
-      { circle: cRegex },
-      { subcircle: cRegex },
-      { division: cRegex },
-      { 'lineItems.circle': cRegex }
-    ];
+    assignAnd.push({
+      $or: [
+        { location: cRegex },
+        { circle: cRegex },
+        { subcircle: cRegex },
+        { division: cRegex },
+        { 'lineItems.circle': cRegex }
+      ]
+    });
+  }
+  if (assignAnd.length > 0) {
+    assignFilter.$and = assignAnd;
   }
   // Package filter moved to end to filter master items instead of DB querying (since DB might lack package field)
 
@@ -1771,19 +1820,30 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
 
   // 4. Aggregate Contractor Returns (Returned Qty)
   const returnFilter: any = {};
-  if (contractorName && contractorName !== 'all') {
-    returnFilter.contractorFarmName = { $regex: new RegExp(`^${contractorName.toString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') };
+  const returnAnd: any[] = [];
+  if (contractorNameRegex) {
+    returnAnd.push({
+      $or: [
+        { contractorFarmName: contractorNameRegex },
+        ...(matchingContractorIds.length > 0 ? [{ contractorId: { $in: matchingContractorIds } }] : [])
+      ]
+    });
   }
   if (transLocMatch) {
     const expanded = expandCircle(transLocMatch as string);
     const cMatch = expanded && expanded.length > 0 ? expanded.join('|') : transLocMatch.toString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const cRegex = new RegExp(`(${cMatch})`, 'i');
-    returnFilter.$or = [
-      { store: cRegex },
-      { circle: cRegex },
-      { subcircle: cRegex },
-      { division: cRegex }
-    ];
+    returnAnd.push({
+      $or: [
+        { store: cRegex },
+        { circle: cRegex },
+        { subcircle: cRegex },
+        { division: cRegex }
+      ]
+    });
+  }
+  if (returnAnd.length > 0) {
+    returnFilter.$and = returnAnd;
   }
 
   const returns = await ContractorReturn.find(returnFilter).lean();

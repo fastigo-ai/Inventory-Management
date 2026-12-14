@@ -332,6 +332,22 @@ export const createAssignment = asyncHandler(async (req: Request, res: Response)
     throw new ApiError(400, `Assignment with number ${assignmentData.assignmentNumber} already exists in this subcircle`);
   }
 
+  // Auto-populate contractorFarmName from linked Contractor if missing
+  if (!assignmentData.contractorFarmName && assignmentData.contractorId) {
+    const contractorDoc: any = await Contractor.findById(assignmentData.contractorId).lean();
+    if (contractorDoc) {
+      assignmentData.contractorFarmName =
+        contractorDoc.dynamicData?.companyName ||
+        contractorDoc.dynamicData?.displayName ||
+        contractorDoc.dynamicData?.contractorName ||
+        contractorDoc.dynamicData?.firmName ||
+        contractorDoc.dynamicData?.name ||
+        contractorDoc.farmName ||
+        contractorDoc.name ||
+        '';
+    }
+  }
+
   // Process extra items & quantities for site portal demand regularization tracking
   processAssignmentExtraItems(assignmentData);
 

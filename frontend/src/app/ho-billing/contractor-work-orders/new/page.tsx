@@ -646,11 +646,29 @@ export default function NewContractorWorkOrderPage() {
           );
         }
       },
-      { accessorKey: "tempCode", header: "Temp Code", size: 100 },
-      { accessorKey: "activity", header: "Activity", size: 150 },
-      { accessorKey: "loaSrNo", header: "LOA Sr No", size: 100 },
-      { accessorKey: "description", header: "Description", size: 250 },
-      { accessorKey: "unit", header: "Unit", size: 80 },
+      { accessorKey: "tempCode", header: "Temp Code", size: 90 },
+      {
+        accessorKey: "activity",
+        header: "Activity",
+        size: 160,
+        cell: ({ row }) => (
+          <div className="line-clamp-2 text-xs leading-snug text-slate-700" title={row.original.activity || ''}>
+            {row.original.activity}
+          </div>
+        )
+      },
+      { accessorKey: "loaSrNo", header: "LOA Sr No", size: 90 },
+      {
+        accessorKey: "description",
+        header: "Description",
+        size: 250,
+        cell: ({ row }) => (
+          <div className="line-clamp-2 text-xs leading-snug text-slate-700" title={row.original.description || ''}>
+            {row.original.description}
+          </div>
+        )
+      },
+      { accessorKey: "unit", header: "Unit", size: 70 },
     ];
     
     if (showLoaColumns) {
@@ -1098,6 +1116,7 @@ export default function NewContractorWorkOrderPage() {
               enableColumnVisibility={true}
               enableGlobalFilter={true}
               enableExport={true}
+              compact={true}
               getIsGroupRow={getIsGroupRow}
               renderSubComponent={renderGroupRow}
             />

@@ -139,6 +139,7 @@ interface DataTableProps<TData, TValue> {
   renderSubComponent?: (row: any) => React.ReactNode
   getIsGroupRow?: (row: any) => boolean
   stickyHeader?: boolean
+  compact?: boolean
 }
 
 export function DataTable<TData, TValue>({
@@ -155,6 +156,7 @@ export function DataTable<TData, TValue>({
   renderSubComponent,
   getIsGroupRow,
   stickyHeader = true,
+  compact = false,
 }: DataTableProps<TData, TValue>) {
   const [columnPinning, setColumnPinning] = React.useState<ColumnPinningState>(initialPinning)
   const [sorting, setSorting] = React.useState<SortingState>([])
@@ -346,7 +348,7 @@ export function DataTable<TData, TValue>({
       )}
 
       <div className="rounded-md border border-slate-200 overflow-hidden bg-white shadow-sm">
-        <div className={stickyHeader ? "overflow-auto max-h-[70vh]" : "overflow-x-auto"} style={{ maxWidth: '100vw' }}>
+        <div className={stickyHeader ? (compact ? "overflow-auto max-h-[78vh]" : "overflow-auto max-h-[70vh]") : "overflow-x-auto"} style={{ maxWidth: '100vw' }}>
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -409,7 +411,7 @@ export function DataTable<TData, TValue>({
                       return (
                         <td
                           key={cell.id}
-                          className={`px-4 py-3 align-middle text-sm ${
+                          className={`${compact ? 'px-2.5 py-1.5 text-xs' : 'px-4 py-3 text-sm'} align-middle ${
                             isPinned ? "bg-white z-10" : "z-0"
                           } text-slate-600 border-r border-slate-100 last:border-r-0`}
                           style={{

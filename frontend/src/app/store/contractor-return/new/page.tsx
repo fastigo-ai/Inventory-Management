@@ -8,6 +8,7 @@ import { X, Trash2, PlusCircle, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { getContractors, createContractorReturn } from "@/features/contractors/api/contractors.api";
 import { getStockSummary } from "@/features/store/api/store.api";
+import { getItems } from "@/features/items/api/items.api";
 import { useAuthStore } from "@/shared/store/auth.store";
 import Select, { StylesConfig } from 'react-select';
 import { ItemSelectionModal } from "@/features/store/components/ItemSelectionModal";
@@ -105,6 +106,7 @@ export default function StoreContractorReturnNewPage() {
   })();
   const [contractors, setContractors] = useState<any[]>([]);
   const [stockSummary, setStockSummary] = useState<any[]>([]);
+  const [masterItems, setMasterItems] = useState<any[]>([]);
   
   // Form State
   const [contractorId, setContractorId] = useState("");
@@ -146,7 +148,29 @@ export default function StoreContractorReturnNewPage() {
     setReturnChallanDate(today);
     getContractors().then(res => setContractors(res.data || []));
     getStockSummary({}).then(res => setStockSummary(res.data || []));
+    getItems({ limit: 5000 }).then(res => {
+      const list = res?.items || res?.data?.items || (Array.isArray(res) ? res : []);
+      setMasterItems(Array.isArray(list) ? list : []);
+    }).catch(console.error);
   }, []);
+
+  const findMasterItemByLoa = (loaVal: string) => {
+    const clean = String(loaVal || '').trim().toLowerCase();
+    if (!clean) return null;
+    const circleLower = circle.toLowerCase();
+    const matches = masterItems.filter(it => {
+      const s1 = String(it.dynamicData?.loaSerialNo || '').trim().toLowerCase();
+      const s2 = String(it.dynamicData?.loaSrNo || '').trim().toLowerCase();
+      const s3 = String(it.dynamicData?.sku || '').trim().toLowerCase();
+      return s1 === clean || s2 === clean || s3 === clean;
+    });
+    if (matches.length === 0) return null;
+    if (circleLower) {
+      const circleMatch = matches.find(it => String(it.dynamicData?.circle || '').trim().toLowerCase() === circleLower);
+      if (circleMatch) return circleMatch;
+    }
+    return matches[0];
+  };
 
   const updateLineItem = (index: number, field: string, value: any) => {
     const newItems = [...lineItems];
@@ -161,7 +185,8 @@ export default function StoreContractorReturnNewPage() {
         newItems[index].itemName = selectedStock.description;
         newItems[index].tempCode = selectedStock.tempCode || selectedStock.itemCode || '';
         newItems[index].loaSrNo = selectedStock.loaSrNo || '';
-        newItems[index].unit = selectedStock.unit || 'Nos';
+        const masterMatch = findMasterItemByLoa(newItems[index].loaSrNo);
+        newItems[index].unit = masterMatch?.dynamicData?.unit || masterMatch?.dynamicData?.uom || selectedStock.unit || 'Nos';
         newItems[index].hsnCode = selectedStock.hsnCode || '';
         newItems[index].availableQty = selectedStock.totalBalanceQty || 0;
       } else {
@@ -171,6 +196,19 @@ export default function StoreContractorReturnNewPage() {
         newItems[index].unit = "Nos";
         newItems[index].hsnCode = "";
         newItems[index].availableQty = 0;
+      }
+    } else if (field === "loaSrNo") {
+      newItems[index].loaSrNo = value;
+      const masterMatch = findMasterItemByLoa(value);
+      if (masterMatch) {
+        const masterUnit = masterMatch.dynamicData?.unit || masterMatch.dynamicData?.uom || masterMatch.unit;
+        if (masterUnit) newItems[index].unit = masterUnit;
+        if (!newItems[index].itemId) {
+          newItems[index].itemId = masterMatch._id;
+          newItems[index].itemName = masterMatch.dynamicData?.name || masterMatch.dynamicData?.description || '';
+          newItems[index].tempCode = masterMatch.dynamicData?.tempCode || masterMatch.tempCode || '';
+          newItems[index].hsnCode = masterMatch.dynamicData?.hsnCode || masterMatch.hsnCode || '';
+        }
       }
     } else {
       newItems[index][field] = value;
@@ -452,8 +490,16 @@ export default function StoreContractorReturnNewPage() {
                     <td className="p-4 align-top pt-6 text-slate-700 text-xs">
                       {item.hsnCode || '-'}
                     </td>
-                    <td className="p-4 align-top pt-6 text-slate-700 text-xs font-medium">
-                      {item.unit}
+                    <td className="p-4 align-top">
+                      <select
+                        value={item.unit || 'Nos'}
+                        onChange={(e) => updateLineItem(index, 'unit', e.target.value)}
+                        className="h-9 px-2 rounded-md border border-slate-200 bg-white text-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        {Array.from(new Set([item.unit || 'Nos', 'km', 'Km', 'mtr', 'Nos', 'Set', 'Kg', 'Lot'])).map(u => (
+                          <option key={u} value={u}>{u}</option>
+                        ))}
+                      </select>
                     </td>
                     <td className="p-4 align-top pt-6 text-center text-slate-700 font-semibold">
                       {item.availableQty}
@@ -461,7 +507,8 @@ export default function StoreContractorReturnNewPage() {
                     <td className="p-4 align-top">
                       <Input 
                         type="number"
-                        min={1}
+                        min={0}
+                        step="any"
                         value={item.quantity}
                         onChange={(e) => updateLineItem(index, 'quantity', e.target.value)}
                         className={`h-9 w-full text-center font-bold text-blue-700`}

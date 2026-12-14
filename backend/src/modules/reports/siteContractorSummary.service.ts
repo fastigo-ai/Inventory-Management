@@ -305,6 +305,7 @@ async function computeSiteContractorSummaryInner(params: SiteSummaryParams): Pro
     if (!rowObj) {
       rowObj = {
         itemId: itemIdStr,
+        loaSrNo: loaSrNo || '',
         tempCode: tempCode || '',
         itemName: itemName || '',
         activity: activity || '',
@@ -316,6 +317,8 @@ async function computeSiteContractorSummaryInner(params: SiteSummaryParams): Pro
         bomQty: 0
       };
       reportMap[primaryKey] = rowObj;
+    } else if (!rowObj.loaSrNo && loaSrNo) {
+      rowObj.loaSrNo = loaSrNo;
     }
 
     return rowObj;

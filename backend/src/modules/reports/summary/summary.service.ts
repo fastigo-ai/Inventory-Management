@@ -552,10 +552,14 @@ export class SummaryService {
 
       // 10.5 Rebuild from WipRegister
       const { WipRegister } = await import('../../wip/wip.schema');
-      const wips = await WipRegister.find({ 'items.itemId': itemId, status: { $ne: 'Rejected' } });
+      const wips = await WipRegister.find(jmcQuery).lean();
       for (const wip of wips) {
+        const docCirc = (wip.circle || '').toString().trim().toLowerCase();
         for (const line of wip.items) {
-          if (line.itemId?.toString() === itemIdStr) {
+          const lineLoa = (line.loaSerialNo || (line as any).loaSrNo || '').toString().trim();
+          const lineCirc = ((line as any).circle || docCirc || '').toLowerCase();
+          const isMatch = line.itemId?.toString() === itemIdStr || (lineLoa && itemLoa && lineLoa === itemLoa && (!itemCirc || !lineCirc || itemCirc === lineCirc));
+          if (isMatch) {
             const qty = Number(line.approvedQty) > 0 ? Number(line.approvedQty) : Number(line.claimedQty || 0);
             if (qty > 0) {
               await SummaryService.updateSummary({

@@ -21,7 +21,9 @@ import {
   X, 
   Building2, 
   TrendingUp, 
-  Wrench
+  Wrench,
+  ChevronDown,
+  ChevronRight
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/shared/store/auth.store';
@@ -51,7 +53,7 @@ export default function SiteContractorSummaryPage() {
   // Table & Filter States
   const [searchQuery, setSearchQuery] = useState('');
   const [hideZero, setHideZero] = useState(false);
-  const [viewMode, setViewMode] = useState<'item' | 'activity'>('item');
+  const [viewMode, setViewMode] = useState<'item' | 'loa' | 'activity'>('item');
 
   // Sync user circle and package once auth state is loaded
   useEffect(() => {
@@ -142,12 +144,13 @@ export default function SiteContractorSummaryPage() {
         const isNumeric = !isNaN(Number(q)) && q !== '';
         
         if (isNumeric) {
-          if ((row.tempCode || '').toLowerCase() !== q) return false;
+          if ((row.tempCode || '').toLowerCase() !== q && (row.loaSrNo || '').toLowerCase() !== q) return false;
         } else {
           const matchesTemp = (row.tempCode || '').toLowerCase().includes(q);
+          const matchesLoa = (row.loaSrNo || '').toLowerCase().includes(q);
           const matchesName = (row.itemName || '').toLowerCase().includes(q);
           const matchesActivity = (row.activity || '').toLowerCase().includes(q);
-          if (!matchesTemp && !matchesName && !matchesActivity) return false;
+          if (!matchesTemp && !matchesLoa && !matchesName && !matchesActivity) return false;
         }
       }
       // Hide zero balance filter
@@ -159,10 +162,57 @@ export default function SiteContractorSummaryPage() {
     });
   }, [rawItems, searchQuery, hideZero]);
 
+  const [expandedActivities, setExpandedActivities] = useState<Record<string, boolean>>({});
+
+  const toggleActivity = (act: string) => {
+    setExpandedActivities(prev => ({ ...prev, [act]: !prev[act] }));
+  };
+
   const displayData = useMemo(() => {
-    if (viewMode === 'item') return filteredData;
+    if (viewMode === 'loa') return filteredData;
+
+    if (viewMode === 'item') {
+      // Group by Temp Code (or itemName if no tempCode)
+      const tempMap = new Map<string, any>();
+      filteredData.forEach(row => {
+        const tc = String(row.tempCode || '').trim();
+        const key = tc ? `TC_${tc.toLowerCase()}` : `NAME_${String(row.itemName || '').trim().toLowerCase()}`;
+        if (!tempMap.has(key)) {
+          tempMap.set(key, {
+            itemId: row.itemId,
+            tempCode: tc || '-',
+            itemName: row.itemName || '',
+            jmcDone: 0,
+            wipConsumed: 0,
+            wipRequired: 0,
+            totalWip: 0,
+            totalIwipJmc: 0,
+            totalIssued: 0,
+            totalReturned: 0,
+            todayTotalBalance: 0,
+            finalBalQty: 0,
+            loaCount: 0
+          });
+        }
+        const agg = tempMap.get(key);
+        if (!agg.itemName && row.itemName) agg.itemName = row.itemName;
+        agg.jmcDone += (row.jmcDone || 0);
+        agg.wipConsumed += (row.wipConsumed || 0);
+        agg.wipRequired += (row.wipRequired || 0);
+        agg.totalWip += (row.totalWip || 0);
+        agg.totalIwipJmc += (row.totalIwipJmc || 0);
+        agg.totalIssued += (row.totalIssued || 0);
+        agg.totalReturned += (row.totalReturned || 0);
+        agg.todayTotalBalance += (row.todayTotalBalance || 0);
+        agg.finalBalQty += (row.finalBalQty || 0);
+        agg.loaCount += 1;
+      });
+      return Array.from(tempMap.values()).sort((a, b) =>
+        String(a.tempCode || '').localeCompare(String(b.tempCode || ''), undefined, { numeric: true, sensitivity: 'base' })
+      );
+    }
     
-    // Group by Activity
+    // Group by Activity while preserving all items under each activity
     const activityMap = new Map<string, any>();
     filteredData.forEach(row => {
       const act = (row.activity || 'Uncategorized').trim();
@@ -177,7 +227,8 @@ export default function SiteContractorSummaryPage() {
           totalIssued: 0,
           totalReturned: 0,
           todayTotalBalance: 0,
-          finalBalQty: 0
+          finalBalQty: 0,
+          items: [] as any[]
         });
       }
       const agg = activityMap.get(act);
@@ -190,8 +241,16 @@ export default function SiteContractorSummaryPage() {
       agg.totalReturned += (row.totalReturned || 0);
       agg.todayTotalBalance += (row.todayTotalBalance || 0);
       agg.finalBalQty += (row.finalBalQty || 0);
+      agg.items.push(row);
     });
-    return Array.from(activityMap.values()).sort((a, b) => a.activity.localeCompare(b.activity));
+    return Array.from(activityMap.values())
+      .map(agg => ({
+        ...agg,
+        items: agg.items.sort((a: any, b: any) =>
+          String(a.loaSrNo || '').localeCompare(String(b.loaSrNo || ''), undefined, { numeric: true, sensitivity: 'base' })
+        )
+      }))
+      .sort((a, b) => a.activity.localeCompare(b.activity));
   }, [filteredData, viewMode]);
 
   // Calculate totals for KPI cards
@@ -271,8 +330,12 @@ export default function SiteContractorSummaryPage() {
 
   const exportCsv = () => {
     if (!displayData.length) return;
-    const headers = viewMode === 'item' ? [
-      'Temp Code', 'Item Name', 'Activity', 'JMC Done', 'WIP Consumed', 'WIP To Be Required',
+    const headers = viewMode === 'loa' ? [
+      'LOA Sr No', 'Temp Code', 'Item Name', 'Activity', 'JMC Done', 'WIP Consumed', 'WIP To Be Required',
+      'Total WIP', 'Total IWIP+JMC Qty', 'Total Issued from Store', 'Return',
+      'Today Total Balance', 'Contractor Balance', 'Items to be Required'
+    ] : viewMode === 'item' ? [
+      'Temp Code', 'Item Name', 'JMC Done', 'WIP Consumed', 'WIP To Be Required',
       'Total WIP', 'Total IWIP+JMC Qty', 'Total Issued from Store', 'Return',
       'Today Total Balance', 'Contractor Balance', 'Items to be Required'
     ] : [
@@ -280,8 +343,12 @@ export default function SiteContractorSummaryPage() {
       'Total WIP', 'Total IWIP+JMC Qty', 'Total Issued from Store', 'Return',
       'Today Total Balance', 'Contractor Balance', 'Items to be Required'
     ];
-    const rows = displayData.map(r => viewMode === 'item' ? [
-      `"${r.tempCode || ''}"`, `"${(r.itemName || '').replace(/"/g, '""')}"`, `"${r.activity || ''}"`, r.jmcDone || 0, r.wipConsumed || 0, r.wipRequired || 0,
+    const rows = displayData.map(r => viewMode === 'loa' ? [
+      `"${r.loaSrNo || ''}"`, `"${r.tempCode || ''}"`, `"${(r.itemName || '').replace(/"/g, '""')}"`, `"${r.activity || ''}"`, r.jmcDone || 0, r.wipConsumed || 0, r.wipRequired || 0,
+      r.totalWip || 0, r.totalIwipJmc || 0, r.totalIssued || 0, r.totalReturned || 0,
+      r.todayTotalBalance || 0, (r.todayTotalBalance || 0) - (r.jmcDone || 0) - (r.wipConsumed || 0), r.finalBalQty || 0
+    ] : viewMode === 'item' ? [
+      `"${r.tempCode || ''}"`, `"${(r.itemName || '').replace(/"/g, '""')}"`, r.jmcDone || 0, r.wipConsumed || 0, r.wipRequired || 0,
       r.totalWip || 0, r.totalIwipJmc || 0, r.totalIssued || 0, r.totalReturned || 0,
       r.todayTotalBalance || 0, (r.todayTotalBalance || 0) - (r.jmcDone || 0) - (r.wipConsumed || 0), r.finalBalQty || 0
     ] : [
@@ -507,13 +574,19 @@ export default function SiteContractorSummaryPage() {
                 <div className="inline-flex bg-slate-100 p-1 rounded-lg border border-slate-200">
                   <button 
                     onClick={() => setViewMode('item')}
-                    className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-all ${viewMode === 'item' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${viewMode === 'item' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                   >
                     By Item
                   </button>
                   <button 
+                    onClick={() => setViewMode('loa')}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${viewMode === 'loa' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                  >
+                    By LOA Serial
+                  </button>
+                  <button 
                     onClick={() => setViewMode('activity')}
-                    className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-all ${viewMode === 'activity' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${viewMode === 'activity' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                   >
                     By Activity
                   </button>
@@ -540,6 +613,24 @@ export default function SiteContractorSummaryPage() {
               </div>
 
               <div className="flex items-center gap-4 w-full md:w-auto justify-end">
+                {viewMode === 'activity' && displayData.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allExpanded = displayData.every(d => expandedActivities[d.activity]);
+                      if (allExpanded) {
+                        setExpandedActivities({});
+                      } else {
+                        const next: Record<string, boolean> = {};
+                        displayData.forEach(d => { next[d.activity] = true; });
+                        setExpandedActivities(next);
+                      }
+                    }}
+                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-200 cursor-pointer"
+                  >
+                    {displayData.every(d => expandedActivities[d.activity]) ? 'Collapse All' : 'Expand All'}
+                  </button>
+                )}
                 <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors">
                   <input 
                     type="checkbox"
@@ -586,14 +677,20 @@ export default function SiteContractorSummaryPage() {
               <table className="w-full text-xs text-left border-collapse min-w-[1280px]">
                 <thead>
                   <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-700 font-semibold uppercase tracking-wider">
-                    {viewMode === 'item' ? (
+                    {viewMode === 'loa' ? (
                       <>
+                        <th className="p-3 border-r border-slate-200/60 w-24">LOA Sr No</th>
                         <th className="p-3 border-r border-slate-200/60 w-24">Temp Code</th>
                         <th className="p-3 border-r border-slate-200/60 min-w-[220px]">Item Description</th>
                         <th className="p-3 border-r border-slate-200/60 min-w-[120px]">Activity</th>
                       </>
+                    ) : viewMode === 'item' ? (
+                      <>
+                        <th className="p-3 border-r border-slate-200/60 w-24">Temp Code</th>
+                        <th className="p-3 border-r border-slate-200/60 min-w-[240px]">Item Description</th>
+                      </>
                     ) : (
-                      <th className="p-3 border-r border-slate-200/60 min-w-[220px]">Activity</th>
+                      <th className="p-3 border-r border-slate-200/60 min-w-[280px]">Activity / Item (LOA Sr No)</th>
                     )}
                     <th className="p-3 border-r border-slate-200/60 text-right w-24 bg-emerald-50/50 text-emerald-900">JMC Done</th>
                     <th className="p-3 border-r border-slate-200/60 text-right w-28 bg-purple-50/40 text-purple-900">WIP Consumed</th>
@@ -605,7 +702,7 @@ export default function SiteContractorSummaryPage() {
                     <th className="p-3 border-r border-slate-200/60 text-right w-32 bg-indigo-100/70 text-indigo-950 font-bold">Store Balance</th>
                     <th className="p-3 border-r border-slate-200/60 text-right w-28 bg-blue-100/70 text-blue-950 font-bold">Contractor Balance</th>
                     <th className="p-3 border-r border-slate-200/60 text-right w-28 font-bold">Items to be Required</th>
-                    {viewMode === 'item' && (
+                    {(viewMode === 'item' || viewMode === 'loa') && (
                       <th className="p-3 text-center min-w-[160px]">Action Required</th>
                     )}
                   </tr>
@@ -613,10 +710,18 @@ export default function SiteContractorSummaryPage() {
                 <tbody className="divide-y divide-slate-200/70 text-slate-700">
                   {displayData.map((row, i) => {
                     const isNeg = (row.finalBalQty || 0) < 0;
+                    const isExpanded = viewMode === 'activity' && !!expandedActivities[row.activity];
                     return (
-                      <tr key={i} className="hover:bg-indigo-50/30 transition-colors">
-                        {viewMode === 'item' ? (
+                      <React.Fragment key={`${row.activity || row.itemId || i}-${i}`}>
+                      <tr
+                        onClick={viewMode === 'activity' ? () => toggleActivity(row.activity) : undefined}
+                        className={`hover:bg-indigo-50/30 transition-colors ${viewMode === 'activity' ? 'cursor-pointer bg-slate-50/40' : ''}`}
+                      >
+                        {viewMode === 'loa' ? (
                           <>
+                            <td className="p-3 font-mono font-semibold text-indigo-700 border-r border-slate-200/50">
+                              {row.loaSrNo || '-'}
+                            </td>
                             <td className="p-3 font-mono font-semibold text-slate-900 border-r border-slate-200/50">
                               {row.tempCode || '-'}
                             </td>
@@ -627,9 +732,24 @@ export default function SiteContractorSummaryPage() {
                               {row.activity || '-'}
                             </td>
                           </>
+                        ) : viewMode === 'item' ? (
+                          <>
+                            <td className="p-3 font-mono font-semibold text-slate-900 border-r border-slate-200/50">
+                              {row.tempCode || '-'}
+                            </td>
+                            <td className="p-3 border-r border-slate-200/50 font-medium text-slate-800">
+                              {row.itemName}
+                            </td>
+                          </>
                         ) : (
                           <td className="p-3 border-r border-slate-200/50 font-semibold text-slate-800">
-                            {row.activity}
+                            <div className="flex items-center gap-2">
+                              {isExpanded ? <ChevronDown className="w-4 h-4 text-indigo-600 shrink-0" /> : <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />}
+                              <span>{row.activity}</span>
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                                {row.items?.length || 0} items
+                              </span>
+                            </div>
                           </td>
                         )}
                         <td className="p-3 text-right font-mono border-r border-slate-200/50 bg-emerald-50/20 text-emerald-900">
@@ -664,7 +784,7 @@ export default function SiteContractorSummaryPage() {
                             {formatQty(row.finalBalQty)}
                           </span>
                         </td>
-                        {viewMode === 'item' && (
+                        {(viewMode === 'item' || viewMode === 'loa') && (
                           <td className="p-2 text-center">
                             <select
                               className="w-full text-xs py-1 px-2 bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs cursor-pointer"
@@ -679,12 +799,45 @@ export default function SiteContractorSummaryPage() {
                           </td>
                         )}
                       </tr>
+                      {isExpanded && (row.items || []).map((subItem: any, subIdx: number) => {
+                        const subNeg = (subItem.finalBalQty || 0) < 0;
+                        return (
+                          <tr key={`${row.activity}-sub-${subItem.loaSrNo || subItem.itemId || subIdx}-${subIdx}`} className="bg-white hover:bg-slate-50/80 text-[11px]">
+                            <td className="py-2 pl-9 pr-3 border-r border-slate-200/50">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                  LOA: {subItem.loaSrNo || '-'}
+                                </span>
+                                <span className="font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                                  Temp: {subItem.tempCode || '-'}
+                                </span>
+                                <span className="font-medium text-slate-800">{subItem.itemName}</span>
+                              </div>
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono border-r border-slate-200/50 text-emerald-800">{formatQty(subItem.jmcDone)}</td>
+                            <td className="py-2 px-3 text-right font-mono border-r border-slate-200/50 text-purple-800">{formatQty(subItem.wipConsumed)}</td>
+                            <td className="py-2 px-3 text-right font-mono border-r border-slate-200/50 text-purple-800">{formatQty(subItem.wipRequired)}</td>
+                            <td className="py-2 px-3 text-right font-mono font-semibold border-r border-slate-200/50 text-purple-900">{formatQty(subItem.totalWip)}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold border-r border-slate-200/50 text-indigo-900">{formatQty(subItem.totalIwipJmc)}</td>
+                            <td className="py-2 px-3 text-right font-mono border-r border-slate-200/50 text-blue-800">{formatQty(subItem.totalIssued)}</td>
+                            <td className="py-2 px-3 text-right font-mono border-r border-slate-200/50 text-amber-800">{formatQty(subItem.totalReturned)}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold border-r border-slate-200/50 text-indigo-900">{formatQty(subItem.todayTotalBalance)}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold border-r border-slate-200/50 text-blue-900">{formatQty((subItem.todayTotalBalance || 0) - (subItem.jmcDone || 0) - (subItem.wipConsumed || 0))}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold border-r border-slate-200/50">
+                              <span className={`inline-block px-1.5 py-0.5 rounded ${subNeg ? 'bg-red-50 text-red-700 border border-red-200' : 'text-slate-800'}`}>
+                                {formatQty(subItem.finalBalQty)}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>
                 <tfoot>
                   <tr className="bg-slate-900 text-white font-bold text-xs border-t-2 border-slate-700">
-                    <td colSpan={viewMode === 'item' ? 3 : 1} className="p-3.5 uppercase tracking-wider text-slate-200">
+                    <td colSpan={viewMode === 'loa' ? 4 : viewMode === 'item' ? 2 : 1} className="p-3.5 uppercase tracking-wider text-slate-200">
                       Total Summary
                     </td>
                     <td className="p-3.5 text-right font-mono text-emerald-300">

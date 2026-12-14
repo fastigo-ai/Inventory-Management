@@ -1901,7 +1901,7 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
 
   jmcs.forEach((doc: any) => {
     (doc.items || []).forEach((line: any) => {
-      const qty = Number(line.approvedQty ?? line.claimedQty ?? 0);
+      const qty = Number(line.approvedQty) > 0 ? Number(line.approvedQty) : Number(line.claimedQty || 0);
       if (qty > 0) {
         const targetKeys = getTargetKeys(line.itemId, line.tempCode, line.loaSerialNo || line.loaSrNo || line.sku, doc.circle || line.circle);
         targetKeys.forEach(key => {
@@ -1915,7 +1915,7 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
 
   wips.forEach((doc: any) => {
     (doc.items || []).forEach((line: any) => {
-      const qty = Number(line.consumedQty || 0);
+      const qty = Number(line.approvedQty) > 0 ? Number(line.approvedQty) : Number(line.claimedQty || 0);
       if (qty > 0) {
         const targetKeys = getTargetKeys(line.itemId, line.tempCode, line.loaSerialNo || line.loaSrNo || line.sku, doc.circle || line.circle);
         targetKeys.forEach(key => {

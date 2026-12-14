@@ -234,10 +234,13 @@ export const getAssignmentSummary = asyncHandler(async (req: Request, res: Respo
       end.setUTCHours(23, 59, 59, 999);
       dateQuery.$lte = end;
     }
-    filter.$or = [
-      { minDate: dateQuery },
-      { minDate: { $in: [null, undefined] }, date: dateQuery }
-    ];
+    filter.$and = filter.$and || [];
+    filter.$and.push({
+      $or: [
+        { minDate: dateQuery },
+        { minDate: { $in: [null, undefined] }, date: dateQuery }
+      ]
+    });
   }
 
   const SUB_STORE_MAP: Record<string, string[]> = {
@@ -258,10 +261,13 @@ export const getAssignmentSummary = asyncHandler(async (req: Request, res: Respo
     } else if (user.assignedCircle) {
       const allowedCircles = SUB_STORE_MAP[user.assignedCircle] || [user.assignedCircle];
       const regexCircles = allowedCircles.map(c => new RegExp(`^${c}$`, 'i'));
-      filter.$or = [
-        { location: { $in: regexCircles } },
-        { circle: { $in: regexCircles } }
-      ];
+      filter.$and = filter.$and || [];
+      filter.$and.push({
+        $or: [
+          { location: { $in: regexCircles } },
+          { circle: { $in: regexCircles } }
+        ]
+      });
     }
   }
 
@@ -1089,19 +1095,25 @@ export const exportContractorAssignments = asyncHandler(async (req: Request, res
       end.setUTCHours(23, 59, 59, 999);
       dateQuery.$lte = end;
     }
-    filter.$or = [
-      { minDate: dateQuery },
-      { minDate: { $in: [null, undefined] }, date: dateQuery }
-    ];
+    filter.$and = filter.$and || [];
+    filter.$and.push({
+      $or: [
+        { minDate: dateQuery },
+        { minDate: { $in: [null, undefined] }, date: dateQuery }
+      ]
+    });
   }
   
   if (search) {
     const searchRegex = { $regex: search as string, $options: 'i' };
-    filter.$or = [
-      { assignmentNumber: searchRegex },
-      { minNo: searchRegex },
-      { demandNo: searchRegex }
-    ];
+    filter.$and = filter.$and || [];
+    filter.$and.push({
+      $or: [
+        { assignmentNumber: searchRegex },
+        { minNo: searchRegex },
+        { demandNo: searchRegex }
+      ]
+    });
   }
   
   const user = (req as any).user;

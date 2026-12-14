@@ -616,7 +616,11 @@ export async function buildStockSummaryData(circleFilter?: string, packageFilter
           _id: '$items.tempCode',
           totalQty: {
             $sum: {
-              $ifNull: ['$items.approvedQty', { $ifNull: ['$items.claimedQty', { $ifNull: ['$items.quantity', 0] }] }]
+              $cond: [
+                { $gt: [{ $ifNull: ['$items.approvedQty', 0] }, 0] },
+                '$items.approvedQty',
+                { $ifNull: ['$items.claimedQty', { $ifNull: ['$items.quantity', 0] }] }
+              ]
             }
           }
       }}
@@ -628,7 +632,11 @@ export async function buildStockSummaryData(circleFilter?: string, packageFilter
           _id: '$items.tempCode',
           totalQty: {
             $sum: {
-              $ifNull: ['$items.approvedQty', { $ifNull: ['$items.claimedQty', { $ifNull: ['$items.quantity', 0] }] }]
+              $cond: [
+                { $gt: [{ $ifNull: ['$items.approvedQty', 0] }, 0] },
+                '$items.approvedQty',
+                { $ifNull: ['$items.claimedQty', { $ifNull: ['$items.quantity', 0] }] }
+              ]
             }
           }
       }}

@@ -953,16 +953,19 @@ export const buildCeoDashboardSummary = async (filters: any) => {
 
       WipRegister.aggregate([
         { $match: baseQuery },
-        {
-          $project: {
-            circle: '$circle',
-            wipQty: { $sum: '$items.consumedQty' }
-          }
-        },
+        { $unwind: '$items' },
         {
           $group: {
             _id: '$circle',
-            wipQty: { $sum: '$wipQty' }
+            wipQty: {
+              $sum: {
+                $cond: [
+                  { $gt: [{ $ifNull: ['$items.approvedQty', 0] }, 0] },
+                  { $ifNull: ['$items.approvedQty', 0] },
+                  { $ifNull: ['$items.claimedQty', 0] }
+                ]
+              }
+            }
           }
         }
       ])

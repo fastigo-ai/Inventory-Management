@@ -796,6 +796,7 @@ export const deleteInvoiceService = async (id: string, user: any) => {
     throw new ApiError(403, 'Only pending or legacy invoices can be deleted, unless you are an Admin');
   }
 
+  await ClientBill.deleteMany({ parentBillId: invoice._id, autoCreated: true });
   await ContractorInvoice.findByIdAndDelete(id);
   return { success: true };
 };

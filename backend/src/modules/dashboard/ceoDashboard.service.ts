@@ -764,7 +764,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         { $match: { ...baseQuery, status: { $ne: 'Voided' } } },
         {
           $group: {
-            _id: '$circle',
+            _id: { circle: '$circle', subcircle: '$subcircle' },
             inwardQty: { $sum: { $ifNull: ['$totalQty', 0] } },
             invoiceQty: { $sum: { $ifNull: ['$invoiceQty', 0] } },
             rejectedQty: { $sum: { $ifNull: ['$rejectedQty', 0] } },
@@ -1295,11 +1295,11 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       diInwardQty += qty;
       diInwardCount += cnt;
 
-      const diBucket = getCircleDi(inv._id);
+      const diBucket = getCircleDi(inv._id?.circle);
       diBucket.inwardQty += qty;
       diBucket.inwardCount += cnt;
 
-      const mhBucket = getCircleMhrov(inv._id);
+      const mhBucket = getCircleMhrov(inv._id?.circle);
       mhBucket.inwardQty += qty;
       mhBucket.inwardCount += cnt;
     });
@@ -1541,23 +1541,42 @@ export const buildCeoDashboardSummary = async (filters: any) => {
 
     const erectionSavingCircles = diCircles.map((d: any) => {
       const jmcC = circleJmcMap[d.circle] || { jmcQty: 0, issuedQty: 0 };
+      const erC = circleErectionMap[d.circle] || { erection90Qty: 0 };
       const jQty = Number(jmcC.jmcQty || 0);
+      const erectedQty = Number(erC.erection90Qty || 0);
       return {
         circle: d.circle,
         loaQty: d.loaQty || 0,
         bomQty: d.bomQty || 0,
         jmcQty: jQty,
+        erectedQty,
         balanceSavingLoaQty: Math.max(0, (d.loaQty || 0) - jQty),
-        balanceSavingBomQty: Math.max(0, (d.bomQty || 0) - jQty)
+        balanceSavingBomQty: Math.max(0, (d.bomQty || 0) - jQty),
+        balanceSavingJmcErectedQty: Math.max(0, jQty - erectedQty)
       };
     });
     const erectionSavingLoaQty = erectionSavingCircles.reduce((s: number, c: any) => s + c.balanceSavingLoaQty, 0);
     const erectionSavingBomQty = erectionSavingCircles.reduce((s: number, c: any) => s + c.balanceSavingBomQty, 0);
+    const erectionSavingJmcErectedQty = erectionSavingCircles.reduce((s: number, c: any) => s + c.balanceSavingJmcErectedQty, 0);
 
     // Build Stock in Books, Physical In Store & Insurance Claim / Missing Ledgers
+    // Split Solan into Kumarhatti & Nalagarh sub-stores and ignore non-store vendor/blank transfer names
+    const normalizeStoreCircle = (cName: any, subName?: any): string | null => {
+      const sub = String(subName || '').trim().toUpperCase();
+      const main = String(cName || '').trim().toUpperCase();
+      if (sub === 'NALAGARH' || main === 'NALAGARH') return 'Nalagarh';
+      if (['KUMARHATTI', 'KUMAR HATI', 'ARKI', 'DHARAMPUR'].includes(sub)) return 'Kumarhatti';
+      if (['KUMARHATTI', 'KUMAR HATI', 'ARKI', 'DHARAMPUR', 'SOLAN'].includes(main)) return 'Kumarhatti';
+      if (main === 'NAHAN') return 'Nahan';
+      if (main === 'RAMPUR') return 'Rampur';
+      if (main === 'ROHRU') return 'Rohru';
+      return null;
+    };
+
     const circleStockMap: Record<string, any> = {};
-    const getCircleStock = (cName: any) => {
-      const key = normalizeCircle(cName);
+    const getCircleStock = (cName: any, subName?: any) => {
+      const key = normalizeStoreCircle(cName, subName);
+      if (!key) return null;
       if (!circleStockMap[key]) {
         circleStockMap[key] = {
           circle: key,
@@ -1580,7 +1599,8 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     };
 
     inwardCircleAgg.forEach((inv: any) => {
-      const b = getCircleStock(inv._id);
+      const b = getCircleStock(inv._id?.circle, inv._id?.subcircle);
+      if (!b) return;
       b.inwardQty += Number(inv.inwardQty || 0);
       b.invoiceQty += Number(inv.invoiceQty || 0);
       b.rejectedQty += Number(inv.rejectedQty || 0);
@@ -1588,14 +1608,17 @@ export const buildCeoDashboardSummary = async (filters: any) => {
     });
     tiCircleAgg.forEach((ti: any) => {
       const b = getCircleStock(ti._id);
+      if (!b) return;
       b.transferInQty += Number(ti.qty || 0);
     });
     toCircleAgg.forEach((to: any) => {
       const b = getCircleStock(to._id);
+      if (!b) return;
       b.transferOutQty += Number(to.qty || 0);
     });
     circleIssued.forEach((ci: any) => {
-      const b = getCircleStock(ci._id?.circle);
+      const b = getCircleStock(ci._id?.circle, ci._id?.subCircle);
+      if (!b) return;
       b.issuedQty += Number(ci.issuedQty || 0);
     });
 
@@ -1604,6 +1627,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
       const rQty = Number(ret.returnedQty || 0);
       totalReturnsQty += rQty;
       const b = getCircleStock(ret._id);
+      if (!b) return;
       b.returnedQty += rQty;
     });
 
@@ -2168,6 +2192,7 @@ export const buildCeoDashboardSummary = async (filters: any) => {
         supplyShortCircles,
         erectionSavingLoaQty,
         erectionSavingBomQty,
+        erectionSavingJmcErectedQty,
         erectionSavingCircles,
         totalReturnsQty,
         stockBooksQty,

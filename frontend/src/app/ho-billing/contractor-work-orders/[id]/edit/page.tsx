@@ -255,9 +255,11 @@ export default function EditContractorWorkOrderPage() {
           setItems(prev => {
             const newItems = [...prev, ...mappedItems];
             return newItems.sort((a, b) => {
-              const aVal = String(a.loaSrNo || '').trim();
-              const bVal = String(b.loaSrNo || '').trim();
-              return aVal.localeCompare(bVal, undefined, { numeric: true, sensitivity: 'base' });
+              const drgCmp = String(a.drawingNumber || '').trim().localeCompare(String(b.drawingNumber || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+              if (drgCmp !== 0) return drgCmp;
+              const actCmp = String(a.activity || '').trim().localeCompare(String(b.activity || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+              if (actCmp !== 0) return actCmp;
+              return String(a.loaSrNo || '').trim().localeCompare(String(b.loaSrNo || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
             });
           });
           setFormData(prev => ({
@@ -413,9 +415,11 @@ export default function EditContractorWorkOrderPage() {
     setItems(prev => {
       const newItems = [...prev, mappedItem];
       return newItems.sort((a, b) => {
-        const aVal = String(a.loaSrNo || '').trim();
-        const bVal = String(b.loaSrNo || '').trim();
-        return aVal.localeCompare(bVal, undefined, { numeric: true, sensitivity: 'base' });
+        const drgCmp = String(a.drawingNumber || '').trim().localeCompare(String(b.drawingNumber || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+        if (drgCmp !== 0) return drgCmp;
+        const actCmp = String(a.activity || '').trim().localeCompare(String(b.activity || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+        if (actCmp !== 0) return actCmp;
+        return String(a.loaSrNo || '').trim().localeCompare(String(b.loaSrNo || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
       });
     });
     setManualItemSearch('');
@@ -717,9 +721,9 @@ export default function EditContractorWorkOrderPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[70vh]">
           <table className="w-full whitespace-nowrap">
-            <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-medium border-b border-slate-200">
+            <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-medium border-b border-slate-200 sticky top-0 z-20 shadow-xs">
               <tr>
                 <th className="px-4 py-3 text-left whitespace-nowrap">Temp Code</th>
                 <th className="px-4 py-3 text-left">Activity</th>

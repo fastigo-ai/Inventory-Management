@@ -52,9 +52,11 @@ export default function NewContractorWorkOrderPage() {
   };
 
   const updateDrawing = (index: number, field: string, value: string) => {
-    const newDrawings = [...formData.drawings];
-    newDrawings[index] = { ...newDrawings[index], [field]: value };
-    setFormData({ ...formData, drawings: newDrawings });
+    setFormData(prev => {
+      const newDrawings = [...prev.drawings];
+      newDrawings[index] = { ...newDrawings[index], [field]: value };
+      return { ...prev, drawings: newDrawings };
+    });
   };
 
   const [contractors, setContractors] = useState<any[]>([]);
@@ -214,9 +216,11 @@ export default function NewContractorWorkOrderPage() {
           setItems(prev => {
             const newItems = [...prev, ...mappedItems];
             return newItems.sort((a, b) => {
-              const aVal = String(a.loaSrNo || '').trim();
-              const bVal = String(b.loaSrNo || '').trim();
-              return aVal.localeCompare(bVal, undefined, { numeric: true, sensitivity: 'base' });
+              const drgCmp = String(a.drawingNumber || '').trim().localeCompare(String(b.drawingNumber || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+              if (drgCmp !== 0) return drgCmp;
+              const actCmp = String(a.activity || '').trim().localeCompare(String(b.activity || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+              if (actCmp !== 0) return actCmp;
+              return String(a.loaSrNo || '').trim().localeCompare(String(b.loaSrNo || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
             });
           });
           setFormData(prev => ({
@@ -368,9 +372,11 @@ export default function NewContractorWorkOrderPage() {
     setItems(prev => {
       const newItems = [...prev, mappedItem];
       return newItems.sort((a, b) => {
-        const aVal = String(a.loaSrNo || '').trim();
-        const bVal = String(b.loaSrNo || '').trim();
-        return aVal.localeCompare(bVal, undefined, { numeric: true, sensitivity: 'base' });
+        const drgCmp = String(a.drawingNumber || '').trim().localeCompare(String(b.drawingNumber || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+        if (drgCmp !== 0) return drgCmp;
+        const actCmp = String(a.activity || '').trim().localeCompare(String(b.activity || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+        if (actCmp !== 0) return actCmp;
+        return String(a.loaSrNo || '').trim().localeCompare(String(b.loaSrNo || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
       });
     });
     setManualItemSearch('');
@@ -397,6 +403,15 @@ export default function NewContractorWorkOrderPage() {
       }
 
       newItems[index] = item;
+      if (field === 'drawingNumber') {
+        return newItems.sort((a, b) => {
+          const drgCmp = String(a.drawingNumber || '').trim().localeCompare(String(b.drawingNumber || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+          if (drgCmp !== 0) return drgCmp;
+          const actCmp = String(a.activity || '').trim().localeCompare(String(b.activity || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+          if (actCmp !== 0) return actCmp;
+          return String(a.loaSrNo || '').trim().localeCompare(String(b.loaSrNo || '').trim(), undefined, { numeric: true, sensitivity: 'base' });
+        });
+      }
       return newItems;
     });
   }, []);
@@ -899,6 +914,7 @@ export default function NewContractorWorkOrderPage() {
                       <div className="relative">
                         <input 
                           type="file" 
+                          accept=".pdf,image/*"
                           onChange={(e) => handleFileUpload(idx, e)}
                           disabled={uploadingDrawings[idx]}
                           className="w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 disabled:opacity-50" 

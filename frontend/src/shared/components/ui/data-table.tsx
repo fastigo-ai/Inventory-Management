@@ -138,6 +138,7 @@ interface DataTableProps<TData, TValue> {
   enableGlobalFilter?: boolean
   renderSubComponent?: (row: any) => React.ReactNode
   getIsGroupRow?: (row: any) => boolean
+  stickyHeader?: boolean
 }
 
 export function DataTable<TData, TValue>({
@@ -153,6 +154,7 @@ export function DataTable<TData, TValue>({
   enableGlobalFilter = false,
   renderSubComponent,
   getIsGroupRow,
+  stickyHeader = true,
 }: DataTableProps<TData, TValue>) {
   const [columnPinning, setColumnPinning] = React.useState<ColumnPinningState>(initialPinning)
   const [sorting, setSorting] = React.useState<SortingState>([])
@@ -344,7 +346,7 @@ export function DataTable<TData, TValue>({
       )}
 
       <div className="rounded-md border border-slate-200 overflow-hidden bg-white shadow-sm">
-        <div className="overflow-x-auto" style={{ maxWidth: '100vw' }}>
+        <div className={stickyHeader ? "overflow-auto max-h-[70vh]" : "overflow-x-auto"} style={{ maxWidth: '100vw' }}>
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -354,7 +356,7 @@ export function DataTable<TData, TValue>({
           className="text-sm text-left table-fixed bg-white" 
           style={{ width: table.getTotalSize() }}
         >
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+            <thead className={`bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase ${stickyHeader ? 'sticky top-0 z-30 shadow-xs' : ''}`}>
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   <SortableContext

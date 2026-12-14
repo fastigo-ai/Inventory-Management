@@ -1610,10 +1610,13 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     c.name ||
     ''
   );
-  const contractorList = Array.from(new Set([...assignContractors, ...returnContractors, ...linkedContractorNames]))
-    .map(n => String(n || '').trim())
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b));
+  const contractorList = Array.from(
+    new Set(
+      [...assignContractors, ...returnContractors, ...linkedContractorNames]
+        .map(n => String(n || '').trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b));
 
   // 2. Filter master items by circle and search
   const itemFilter: any = { isDeleted: { $ne: true } };
@@ -1716,7 +1719,10 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     }
     
     const loaSr = String(lineLoaSrNo || '').trim();
-    if (loaSr && groupMap.has(loaSr)) keys.add(loaSr);
+    if (loaSr && groupMap.has(loaSr)) {
+      keys.add(loaSr);
+      return Array.from(keys);
+    }
     
     const tc = String(lineTempCode || '').trim();
     if (tc) {
@@ -1861,9 +1867,70 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     });
   });
 
+  // 5. Aggregate JMC Register & WIP Consumed for Contractor Balance
+  const jmcWipFilter: any = { status: { $ne: 'Rejected' } };
+  const jmcWipAnd: any[] = [];
+  if (contractorNameRegex) {
+    jmcWipAnd.push({
+      $or: [
+        { contractorName: contractorNameRegex },
+        ...(matchingContractorIds.length > 0 ? [{ contractorId: { $in: matchingContractorIds } }] : [])
+      ]
+    });
+  }
+  if (transLocMatch) {
+    const expanded = expandCircle(transLocMatch as string);
+    const cMatch = expanded && expanded.length > 0 ? expanded.join('|') : transLocMatch.toString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const cRegex = new RegExp(`(${cMatch})`, 'i');
+    jmcWipAnd.push({
+      $or: [
+        { circle: cRegex },
+        { subcircle: cRegex },
+        { division: cRegex }
+      ]
+    });
+  }
+  if (jmcWipAnd.length > 0) {
+    jmcWipFilter.$and = jmcWipAnd;
+  }
+
+  const [jmcs, wips] = await Promise.all([
+    JmcRegister.find({ ...jmcWipFilter, status: { $in: ['Approved', 'Submitted', 'Pending PD Approval', 'Pending PM Approval', 'Billed', 'Partially Billed'] } }).lean(),
+    WipRegister.find(jmcWipFilter).lean()
+  ]);
+
+  jmcs.forEach((doc: any) => {
+    (doc.items || []).forEach((line: any) => {
+      const qty = Number(line.approvedQty ?? line.claimedQty ?? 0);
+      if (qty > 0) {
+        const targetKeys = getTargetKeys(line.itemId, line.tempCode, line.loaSerialNo || line.loaSrNo || line.sku, doc.circle || line.circle);
+        targetKeys.forEach(key => {
+          if (groupMap.has(key)) {
+            groupMap.get(key)!.totalJmcDone += qty;
+          }
+        });
+      }
+    });
+  });
+
+  wips.forEach((doc: any) => {
+    (doc.items || []).forEach((line: any) => {
+      const qty = Number(line.consumedQty || 0);
+      if (qty > 0) {
+        const targetKeys = getTargetKeys(line.itemId, line.tempCode, line.loaSerialNo || line.loaSrNo || line.sku, doc.circle || line.circle);
+        targetKeys.forEach(key => {
+          if (groupMap.has(key)) {
+            groupMap.get(key)!.totalWipConsumed += qty;
+          }
+        });
+      }
+    });
+  });
+
   // Compute Balance Qty per item
   let rows = Array.from(groupMap.values()).map(r => {
     r.totalBalanceQty = r.totalIssuedQty - r.totalReturnQty;
+    r.contractorBalance = r.totalIssuedQty - r.totalReturnQty - r.totalJmcDone - r.totalWipConsumed;
     if (circle && circle !== 'all') {
       const cStr = circle.toString();
       r.circle = cStr.toUpperCase();
@@ -1874,7 +1941,7 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
 
   // Filter out items where all quantities are 0 by default (unless hideZero === 'false')
   if (hideZero !== 'false') {
-    rows = rows.filter(r => r.totalIssuedQty !== 0 || r.totalReturnQty !== 0 || r.totalBalanceQty !== 0);
+    rows = rows.filter(r => r.totalIssuedQty !== 0 || r.totalReturnQty !== 0 || r.totalBalanceQty !== 0 || r.totalJmcDone !== 0 || r.totalWipConsumed !== 0 || r.contractorBalance !== 0);
   }
 
   if (circle && circle !== 'all') {
@@ -1915,11 +1982,13 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     acc.totalIssuedQty += curr.totalIssuedQty;
     acc.totalReturnQty += curr.totalReturnQty;
     acc.totalBalanceQty += curr.totalBalanceQty;
+    acc.contractorBalance += curr.contractorBalance;
     return acc;
   }, {
     totalIssuedQty: 0,
     totalReturnQty: 0,
-    totalBalanceQty: 0
+    totalBalanceQty: 0,
+    contractorBalance: 0
   });
 
   const totalItemsCount = rows.length;

@@ -432,8 +432,8 @@ export default function StoreContractorSummaryPage() {
                 className="w-full text-xs font-bold text-slate-800 bg-amber-50/60 border border-amber-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 cursor-pointer"
               >
                 <option value="all">All Contractors</option>
-                {contractorsList.map(c => (
-                  <option key={c} value={c}>{c}</option>
+                {contractorsList.map((c, idx) => (
+                  <option key={`${c}-${idx}`} value={c}>{c}</option>
                 ))}
               </select>
             </div>
@@ -691,13 +691,15 @@ export default function StoreContractorSummaryPage() {
                   {(() => {
                     const selectedRows = data.filter((r, i) => selectedItems.has(getRowKey(r, i)));
                     const activeTotals = selectedRows.length > 0 ? selectedRows.reduce((acc, r) => ({
-                      totalIssuedQty: acc.totalIssuedQty + (Math.round(r.totalIssuedQty || 0)),
-                      totalReturnQty: acc.totalReturnQty + (Math.round(r.totalReturnQty || 0)),
-                      totalBalanceQty: acc.totalBalanceQty + (Math.round(r.totalBalanceQty || 0)),
-                      contractorBalance: acc.contractorBalance + (Math.round(r.contractorBalance || 0)),
+                      totalIssuedQty: acc.totalIssuedQty + (r.totalIssuedQty || 0),
+                      totalReturnQty: acc.totalReturnQty + (r.totalReturnQty || 0),
+                      totalBalanceQty: acc.totalBalanceQty + (r.totalBalanceQty || 0),
+                      contractorBalance: acc.contractorBalance + (r.contractorBalance || 0),
                     }), { totalIssuedQty: 0, totalReturnQty: 0, totalBalanceQty: 0, contractorBalance: 0 }) : {
                       ...totals,
-                      contractorBalance: data.reduce((acc, r) => acc + Math.round(r.contractorBalance || 0), 0)
+                      contractorBalance: totals.contractorBalance !== undefined
+                        ? totals.contractorBalance
+                        : data.reduce((acc, r) => acc + (r.contractorBalance || 0), 0)
                     };
                     
                     return (

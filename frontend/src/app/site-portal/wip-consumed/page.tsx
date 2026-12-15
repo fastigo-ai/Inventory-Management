@@ -403,18 +403,16 @@ export default function WipRegisterPage() {
                             >
                               <Eye className="w-4 h-4" />
                             </button>
-                            {entry.status !== 'Approved' && (
-                              <button 
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  router.push(`/site-portal/wip-consumed/${entry._id}`);
-                                }} 
-                                className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-full transition-colors"
-                                title="Edit"
-                              >
-                                <Edit className="w-4 h-4" />
-                              </button>
-                            )}
+                            <button 
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                router.push(`/site-portal/wip-consumed/${entry._id}`);
+                              }} 
+                              className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-full transition-colors"
+                              title="Edit"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
                             <button 
                               onClick={(e) => handleDelete(e, entry._id)} 
                               className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"

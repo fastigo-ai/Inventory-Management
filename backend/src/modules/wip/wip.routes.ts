@@ -18,16 +18,18 @@ router.use(authenticate);
 
 import { exportWipExcel } from './wip.export';
 
-router.post('/upload', requireRole(['Admin', 'Site Manager']), upload.array('files'), uploadWipExcel);
+const allRoles = ['Admin', 'Site Manager', 'Site Engineer', 'Project Manager', 'Project Director', 'Store Manager', 'System Admin', 'Contractor'];
+
+router.post('/upload', requireRole(allRoles), upload.array('files'), uploadWipExcel);
 router.get('/export/template', exportWipExcel);
 
 router.route('/')
   .get(getWips)
-  .post(requireRole(['Admin', 'Site Manager', 'Contractor']), upload.single('file'), createWip);
+  .post(requireRole(allRoles), upload.single('file'), createWip);
 
 router.route('/:id')
   .get(getWipById)
-  .put(requireRole(['Admin', 'Site Manager', 'Contractor']), upload.single('file'), updateWip)
+  .put(requireRole(allRoles), upload.single('file'), updateWip)
   .delete(requireRole(['Admin', 'Site Manager']), deleteWip);
 
 export default router;

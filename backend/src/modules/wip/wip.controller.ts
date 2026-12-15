@@ -207,11 +207,43 @@ export const updateWip = asyncHandler(async (req: Request, res: Response) => {
     }
   }
 
-  const payload = {
+  let sanitizedItems = items;
+  let claimedAmount: number | undefined;
+  let approvedAmount: number | undefined;
+
+  if (Array.isArray(items)) {
+    sanitizedItems = items.map((item: any) => {
+      const claimedQty = Number(item.claimedQty || 0);
+      const approvedQty = Number(item.approvedQty || 0);
+      const rate = Number(item.rate || 0);
+      const effectiveQty = approvedQty > 0 ? approvedQty : claimedQty;
+      return {
+        ...item,
+        claimedQty,
+        approvedQty,
+        rate,
+        amount: effectiveQty * rate
+      };
+    });
+
+    claimedAmount = sanitizedItems.reduce(
+      (sum: number, item: any) => sum + Number(item.claimedQty || 0) * Number(item.rate || 0),
+      0
+    );
+    approvedAmount = sanitizedItems.reduce(
+      (sum: number, item: any) => sum + Number(item.approvedQty || 0) * Number(item.rate || 0),
+      0
+    );
+  }
+
+  const payload: any = {
     ...data,
-    ...(items && { items }),
+    ...(sanitizedItems && { items: sanitizedItems }),
+    ...(claimedAmount !== undefined && { claimedAmount }),
+    ...(approvedAmount !== undefined && { approvedAmount }),
     ...(drawingSheetUrl && { drawingSheetUrl })
   };
+  delete payload._id;
 
   const updatedWip = await WipRegister.findByIdAndUpdate(
     id,

@@ -126,7 +126,8 @@ export default function WipRegisterFormPage() {
           items: data.items?.map((item: any) => ({
             ...item,
             loaSrNo: item.loaSrNo || item.loaSerialNo || '',
-            tempCode: item.tempCode || ''
+            tempCode: item.tempCode || '',
+            claimedQty: Number(item.claimedQty || 0) > 0 ? item.claimedQty : (item.approvedQty || 0)
           })) || []
         });
       }
@@ -239,6 +240,11 @@ export default function WipRegisterFormPage() {
   const handleItemChange = (index: number, field: string, value: any) => {
     const newItems = [...formData.items];
     (newItems[index] as any)[field] = value;
+
+    // Keep approvedQty synced when editing claimedQty on an already-approved item/record
+    if (field === 'claimedQty' && (formData.status === 'Approved' || Number(newItems[index].approvedQty || 0) > 0)) {
+      newItems[index].approvedQty = value === '' ? 0 : Number(value);
+    }
     
     // Auto calculate amount based on claimedQty (or approvedQty depending on status)
     if (field === 'claimedQty' || field === 'approvedQty' || field === 'rate') {
@@ -336,15 +342,25 @@ export default function WipRegisterFormPage() {
             </h1>
           </div>
           <div className="flex space-x-3">
-            
-            <Button 
-              onClick={() => handleSubmit('Submitted')}
-              disabled={submitting}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
-            >
-              <Send className="w-4 h-4 mr-2" />
-              Submit WIP
-            </Button>
+            {!isNew ? (
+              <Button 
+                onClick={() => handleSubmit(formData.status || 'Submitted')}
+                disabled={submitting}
+                className="bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                <Save className="w-4 h-4 mr-2" />
+                Save Changes
+              </Button>
+            ) : (
+              <Button 
+                onClick={() => handleSubmit('Submitted')}
+                disabled={submitting}
+                className="bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                <Send className="w-4 h-4 mr-2" />
+                Submit WIP
+              </Button>
+            )}
           </div>
         </div>
 
@@ -621,6 +637,7 @@ export default function WipRegisterFormPage() {
                         <td className="px-4 py-2 border-r border-slate-100 bg-blue-50/30">
                           <Input 
                             type="number"
+                            step="any"
                             value={item.prevQty || ''}
                             onChange={(e) => handleItemChange(index, 'prevQty', e.target.value)}
                             placeholder="0"
@@ -630,6 +647,7 @@ export default function WipRegisterFormPage() {
                         <td className="px-4 py-2 border-r border-slate-100 bg-green-50/30">
                           <Input 
                             type="number"
+                            step="any"
                             value={item.claimedQty || ''}
                             onChange={(e) => handleItemChange(index, 'claimedQty', e.target.value)}
                             placeholder="0"

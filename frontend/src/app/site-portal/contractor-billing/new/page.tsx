@@ -61,6 +61,12 @@ export default function NewContractorBill() {
       jmcs.forEach(jmc => {
         if (jmc && jmc.items) {
           jmc.items.forEach((it: any) => {
+            const tc = String(it.tempCode || '').trim();
+            const loaNo = String(it.loaSrNo || it.loaSerialNo || '').trim();
+            const act = String(it.activity || '').trim();
+            const desc = String(it.description || '').trim();
+            if (!it.itemId && !tc && !loaNo && !act && !desc) return;
+
             if (it.itemId && typeof it.itemId === 'object') {
               if (!allItemsMap.has(String(it.itemId._id))) {
                 allItemsMap.set(String(it.itemId._id), it.itemId);
@@ -69,16 +75,42 @@ export default function NewContractorBill() {
               if (!allItemsMap.has(it.itemId)) {
                 allItemsMap.set(it.itemId, {
                   _id: it.itemId,
-                  itemName: it.description || '',
-                  activity: it.activity || '',
+                  itemName: desc,
+                  activity: act,
                   dynamicData: {
-                    itemName: it.description || '',
-                    tempCode: it.tempCode || '',
-                    loaSrNo: it.loaSrNo || it.loaSerialNo || '',
-                    activity: it.activity || '',
+                    itemName: desc,
+                    tempCode: tc,
+                    loaSrNo: loaNo,
+                    activity: act,
                     unit: it.unit || ''
                   }
                 });
+              }
+            } else {
+              const matchedMaster = availableItems.find((ai: any) => {
+                const aiLoa = String(ai.dynamicData?.loaSrNo || ai.dynamicData?.loaSerialNo || ai.dynamicData?.sku || '').trim();
+                const aiTc = String(ai.dynamicData?.tempCode || '').trim();
+                const aiAct = String(ai.dynamicData?.activity || ai.activity || '').trim();
+                if (loaNo && aiLoa && aiLoa === loaNo && (!act || !aiAct || aiAct === act)) return true;
+                if (tc && act && aiTc === tc && aiAct === act) return true;
+                return false;
+              });
+              if (!matchedMaster) {
+                const synthId = `jmc_${act}___${tc}___${loaNo}`;
+                if (!allItemsMap.has(synthId)) {
+                  allItemsMap.set(synthId, {
+                    _id: synthId,
+                    itemName: desc || `Item ${tc || loaNo}`,
+                    activity: act,
+                    dynamicData: {
+                      itemName: desc || `Item ${tc || loaNo}`,
+                      tempCode: tc,
+                      loaSrNo: loaNo,
+                      activity: act,
+                      unit: it.unit || ''
+                    }
+                  });
+                }
               }
             }
           });
@@ -235,44 +267,52 @@ export default function NewContractorBill() {
         const arr = res.data?.data?.data || res.data?.data || res.data || [];
         const invoices = Array.isArray(arr) ? arr : (arr.invoices && Array.isArray(arr.invoices) ? arr.invoices : []);
         setContractorInvoices(invoices);
-        const map: Record<string, number> = {};
-        
-        invoices.forEach((inv: any) => {
-          if (inv.status !== 'Rejected' && inv.status !== 'Cancelled' && inv.lineItems) {
-            inv.lineItems.forEach((item: any) => {
-              const tc = String(item.tempCode || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.tempCode || '') : '')).trim();
-              const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.loaSrNo || item.itemId?.dynamicData?.sku || item.itemId?.loaSrNo || item.itemId?.loaSerialNo || '') : '')).trim();
-              const act = String(item.activity || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.activity || '') : '')).trim();
-              const q = Number(item.erectedQty !== undefined && item.erectedQty !== null ? item.erectedQty : item.jmcDoneQty) || 0;
-              const itemIdStr = String(typeof item.itemId === 'object' ? item.itemId?._id : (item.itemId || '')).trim();
-              
-              const simpleKey = `${tc}_${loaNo}`;
-              const actKey = `${tc}_${loaNo}_${act}`;
-              const comboKey = `${act}___${tc}___${loaNo}`;
-
-              if (simpleKey !== '_') {
-                map[simpleKey] = (map[simpleKey] || 0) + q;
-                if (act) {
-                  map[actKey] = (map[actKey] || 0) + q;
-                  map[comboKey] = (map[comboKey] || 0) + q;
-                }
-              }
-              if (itemIdStr) {
-                map[itemIdStr] = (map[itemIdStr] || 0) + q;
-                if (act) {
-                  map[`${itemIdStr}_${act}`] = (map[`${itemIdStr}_${act}`] || 0) + q;
-                }
-              }
-            });
-          }
-        });
-        setPrevBilledJmcMap(map);
       }).catch(console.error);
     } else {
       setContractorInvoices([]);
       setPrevBilledJmcMap({});
     }
   }, [contractorId]);
+
+  useEffect(() => {
+    const map: Record<string, number> = {};
+    contractorInvoices.forEach((inv: any) => {
+      if (inv.status === 'Rejected' || inv.status === 'Cancelled' || !inv.lineItems) return;
+      if (selectedJmcIds.length > 0) {
+        const invJmcIds = [
+          ...(Array.isArray(inv.jmcIds) ? inv.jmcIds.map((id: any) => String(id?._id || id)) : []),
+          ...(inv.jmcId ? [String(inv.jmcId?._id || inv.jmcId)] : [])
+        ];
+        if (!invJmcIds.some(id => selectedJmcIds.includes(id))) return;
+      }
+      inv.lineItems.forEach((item: any) => {
+        const tc = String(item.tempCode || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.tempCode || '') : '')).trim();
+        const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.loaSrNo || item.itemId?.dynamicData?.sku || item.itemId?.loaSrNo || item.itemId?.loaSerialNo || '') : '')).trim();
+        const act = String(item.activity || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.activity || '') : '')).trim();
+        const q = Number(item.erectedQty !== undefined && item.erectedQty !== null ? item.erectedQty : item.jmcDoneQty) || 0;
+        const itemIdStr = String(typeof item.itemId === 'object' ? item.itemId?._id : (item.itemId || '')).trim();
+        
+        const simpleKey = `${tc}_${loaNo}`;
+        const actKey = `${tc}_${loaNo}_${act}`;
+        const comboKey = `${act}___${tc}___${loaNo}`;
+
+        if (simpleKey !== '_') {
+          map[simpleKey] = (map[simpleKey] || 0) + q;
+          if (act) {
+            map[actKey] = (map[actKey] || 0) + q;
+            map[comboKey] = (map[comboKey] || 0) + q;
+          }
+        }
+        if (itemIdStr) {
+          map[itemIdStr] = (map[itemIdStr] || 0) + q;
+          if (act) {
+            map[`${itemIdStr}_${act}`] = (map[`${itemIdStr}_${act}`] || 0) + q;
+          }
+        }
+      });
+    });
+    setPrevBilledJmcMap(map);
+  }, [contractorInvoices, selectedJmcIds]);
 
   const getAvailableJmcQty = (item: any) => {
     const tc = String(item.tempCode || (typeof item.itemId === 'object' ? item.itemId?.dynamicData?.tempCode : '') || '').trim();
@@ -339,9 +379,10 @@ export default function NewContractorBill() {
             const tc = String(item.tempCode || (typeof item.itemId === 'object' ? item.itemId?.dynamicData?.tempCode : '') || '').trim();
             const loaNo = String(item.loaSrNo || item.loaSerialNo || (typeof item.itemId === 'object' ? (item.itemId?.dynamicData?.loaSrNo || item.itemId?.dynamicData?.sku) : '') || '').trim();
             const act = String(item.activity || (typeof item.itemId === 'object' ? item.itemId?.dynamicData?.activity : '') || '').trim();
-            const key = `${act}___${tc}___${loaNo}`;
+            const q = Number(item.approvedQty) > 0 ? Number(item.approvedQty) : Number(item.claimedQty || 0);
+            if (!item.itemId && !tc && !loaNo && !act && !item.description && q === 0) return;
 
-            const q = Number(item.approvedQty) || Number(item.claimedQty) || 0;
+            const key = `${act}___${tc}___${loaNo}`;
 
             if (!combinedJmcItemsMap.has(key)) {
               combinedJmcItemsMap.set(key, { 
@@ -390,8 +431,19 @@ export default function NewContractorBill() {
           const woRate = woItemMap[simpleKey]?.rate;
           const finalRate = typeof woRate === 'number' && woRate > 0 ? woRate : 0;
           
+          const rawItemId = typeof item.itemId === 'object' ? item.itemId?._id : item.itemId;
+          const matchedMaster = !rawItemId ? availableItems.find((ai: any) => {
+            const aiLoa = String(ai.dynamicData?.loaSrNo || ai.dynamicData?.loaSerialNo || ai.dynamicData?.sku || '').trim();
+            const aiTc = String(ai.dynamicData?.tempCode || '').trim();
+            const aiAct = String(ai.dynamicData?.activity || ai.activity || '').trim();
+            if (loaNo && aiLoa && aiLoa === loaNo && (!act || !aiAct || aiAct === act)) return true;
+            if (tc && act && aiTc === tc && aiAct === act) return true;
+            return false;
+          }) : null;
+          const resolvedItemId = rawItemId || matchedMaster?._id || `jmc_${act}___${tc}___${loaNo}`;
+          
           return {
-            itemId: typeof item.itemId === 'object' ? item.itemId?._id : item.itemId,
+            itemId: resolvedItemId,
             activity: act || "",
             description: itemName || "",
             rate: finalRate || 0,
@@ -447,7 +499,7 @@ export default function NewContractorBill() {
       }
       setLineItems([]);
     }
-  }, [selectedJmcIds, availableJmcs, billingCategory, jmcItemMap, prevBilledJmcMap, woItemMap, selectedWorkOrderId, availableWorkOrders, selectedDrawingNos]);
+  }, [selectedJmcIds, availableJmcs, billingCategory, jmcItemMap, prevBilledJmcMap, woItemMap, selectedWorkOrderId, availableWorkOrders, selectedDrawingNos, availableItems]);
 
   const handleAddItem = () => {
     setLineItems([
@@ -714,6 +766,7 @@ export default function NewContractorBill() {
 
           return {
             ...item,
+            itemId: typeof item.itemId === 'string' && item.itemId.startsWith('jmc_') ? undefined : item.itemId,
             billingCategory: 'JMC Done',
             rate,
             percentageApplied: pct,
@@ -1043,7 +1096,7 @@ export default function NewContractorBill() {
                     <td className="p-2">
                       <select
                         className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                        value={item.itemId}
+                        value={item.itemId || ''}
                         onChange={(e) => handleItemChange(idx, 'itemId', e.target.value)}
                         disabled={!item.activity}
                       >

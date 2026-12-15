@@ -1711,6 +1711,7 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
   const getTargetKeys = (lineItemId: any, lineTempCode: any, lineLoaSrNo?: any, lineCircle?: string): string[] => {
     const keys = new Set<string>();
     const idStr = lineItemId ? lineItemId.toString() : '';
+    const tc = String(lineTempCode || '').trim();
     
     // Exact ID Match (fast path)
     if (idStr && itemIdToKeyMap.has(idStr)) {
@@ -1720,11 +1721,13 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     
     const loaSr = String(lineLoaSrNo || '').trim();
     if (loaSr && groupMap.has(loaSr)) {
-      keys.add(loaSr);
-      return Array.from(keys);
+      const grp = groupMap.get(loaSr);
+      if (!tc || !grp?.tempCode || grp.tempCode === '-' || grp.tempCode === tc) {
+        keys.add(loaSr);
+        return Array.from(keys);
+      }
     }
     
-    const tc = String(lineTempCode || '').trim();
     if (tc) {
       const cleanLineCircle = String(lineCircle || '').trim().toLowerCase();
       
@@ -1738,15 +1741,22 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
            }
         }
         
-        // Fallback: If no circle known, or we couldn't match the specific one, add to all
+        // Fallback: pick a single matching group so quantities are never multiplied across circles
         if (tempCodeToKeyMap.has(tc)) {
-          tempCodeToKeyMap.get(tc)!.forEach(k => keys.add(k));
+          const candidates = Array.from(tempCodeToKeyMap.get(tc)!);
+          if (candidates.length > 0) keys.add(candidates[0]);
         }
       } else {
+        // Specific contractor: pick a single LOA (preferring one with issued qty) so quantities are never multiplied across all LOAs of the same tempCode
         if (tempCodeToKeyMap.has(tc)) {
-          tempCodeToKeyMap.get(tc)!.forEach(k => keys.add(k));
+          const candidates = Array.from(tempCodeToKeyMap.get(tc)!);
+          const issuedMatch = candidates.find(k => (groupMap.get(k)?.totalIssuedQty || 0) > 0);
+          if (issuedMatch) {
+            keys.add(issuedMatch);
+          } else if (candidates.length > 0) {
+            keys.add(candidates[0]);
+          }
         }
-        if (groupMap.has(tc)) keys.add(tc);
       }
     }
     return Array.from(keys);

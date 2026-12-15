@@ -262,6 +262,11 @@ export default function StoreContractorSummaryPage() {
     doc.setFontSize(10);
     doc.text(`Circle: ${circle || 'All'} | Package: ${pkg || 'All'} | Generated on: ${new Date().toLocaleDateString()}`, 14, 22);
     
+    const totalIssued = exportData.reduce((sum: number, r: any) => sum + Number(r.totalIssuedQty || 0), 0);
+    const totalReturned = exportData.reduce((sum: number, r: any) => sum + Number(r.totalReturnQty || 0), 0);
+    const totalStoreBal = exportData.reduce((sum: number, r: any) => sum + Number(r.totalBalanceQty || 0), 0);
+    const totalContractorBal = exportData.reduce((sum: number, r: any) => sum + Number(r.contractorBalance || 0), 0);
+
     autoTable(doc, {
       startY: 28,
       head: [['SR', 'LOA NO.', 'TEMP CODE', 'ITEM NAME', 'ISSUED', 'RETURNED', 'STORE BAL', 'CONTRACTOR BAL']],
@@ -275,7 +280,19 @@ export default function StoreContractorSummaryPage() {
         row.totalBalanceQty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
         row.contractorBalance?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0'
       ]),
+      foot: [[
+        '',
+        '',
+        '',
+        `TOTAL (${exportData.length} ITEMS):`,
+        totalIssued.toLocaleString('en-IN', { maximumFractionDigits: 0 }),
+        totalReturned.toLocaleString('en-IN', { maximumFractionDigits: 0 }),
+        totalStoreBal.toLocaleString('en-IN', { maximumFractionDigits: 0 }),
+        totalContractorBal.toLocaleString('en-IN', { maximumFractionDigits: 0 })
+      ]],
+      showFoot: 'lastPage',
       headStyles: { fillColor: [241, 245, 249], textColor: [51, 65, 85], fontStyle: 'bold' },
+      footStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
       didParseCell: function(data) {
         if (data.section === 'head') {
           if (data.column.index === 4) { // Issued
@@ -302,6 +319,21 @@ export default function StoreContractorSummaryPage() {
           if (data.column.index === 6) {
             data.cell.styles.textColor = [49, 46, 129];
             data.cell.styles.fontStyle = 'bold';
+          }
+        } else if (data.section === 'foot') {
+          if (data.column.index === 4) {
+            data.cell.styles.textColor = [252, 211, 77];
+          }
+          if (data.column.index === 5) {
+            data.cell.styles.textColor = [125, 211, 252];
+          }
+          if (data.column.index === 6) {
+            data.cell.styles.fillColor = [67, 56, 202];
+            data.cell.styles.textColor = [255, 255, 255];
+          }
+          if (data.column.index === 7) {
+            data.cell.styles.fillColor = [126, 34, 206];
+            data.cell.styles.textColor = [255, 255, 255];
           }
         }
       }

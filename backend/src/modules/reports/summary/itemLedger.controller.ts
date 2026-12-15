@@ -78,7 +78,7 @@ export const getItemLedger = asyncHandler(async (req: Request, res: Response) =>
         type: 'OUT',
         reference: assignment.assignmentNumber || assignment.minNo || 'Unknown Issue',
         entityName: contractorName,
-        quantity: lineItem.quantity || lineItem.demandQty || 0,
+        quantity: Number(lineItem.quantity !== undefined && lineItem.quantity !== null ? lineItem.quantity : (lineItem.demandQty || 0)),
         circle: assignment.circle || assignment.location,
         package: 'Package 1(S/N)' // Defaulting or fetch from assignment if exists
       });

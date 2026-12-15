@@ -1807,7 +1807,7 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     const docPkg = doc.package;
 
     (doc.lineItems || []).forEach((line: any) => {
-      const qty = Number(line.quantity || line.demandQty || 0);
+      const qty = Number(line.quantity !== undefined && line.quantity !== null ? line.quantity : (line.demandQty || 0));
       if (qty > 0) {
         const targetKeys = getTargetKeys(line.itemId, line.tempCode, line.loaSrNo || line.loaSerialNo || line.sku, docCirc || line.circle);
         targetKeys.forEach(key => {

@@ -1,5 +1,4 @@
 "use client";
-
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -32,13 +31,13 @@ export default function NewClientBillPage() {
   });
   // When billType changes, reset the stage to default and clear items/references
   useEffect(() => {
-    setFormData(prev => ({ 
-      ...prev, 
+    setFormData(prev => ({
+      ...prev,
       stage: billType === 'Supply' ? '60%' : '90%',
-      referenceIds: [] 
+      referenceIds: []
     }));
     setItems([]);
-    
+
     if (billType === 'Erection') {
       fetchApprovedSupplyBills();
     } else {
@@ -74,10 +73,10 @@ export default function NewClientBillPage() {
           const jmcs = Array.isArray(payload?.data)
             ? payload.data
             : Array.isArray(payload?.jmcs)
-            ? payload.jmcs
-            : Array.isArray(payload)
-            ? payload
-            : [];
+              ? payload.jmcs
+              : Array.isArray(payload)
+                ? payload
+                : [];
           combined = [...combined, ...jmcs];
         }
         if (hcRes.data?.success) {
@@ -85,8 +84,8 @@ export default function NewClientBillPage() {
           const hcs = Array.isArray(payload?.data)
             ? payload.data
             : Array.isArray(payload)
-            ? payload
-            : [];
+              ? payload
+              : [];
           combined = [...combined, ...hcs];
         }
         setReferenceList(combined);
@@ -98,10 +97,10 @@ export default function NewClientBillPage() {
           const jmcs = Array.isArray(payload?.data)
             ? payload.data
             : Array.isArray(payload?.jmcs)
-            ? payload.jmcs
-            : Array.isArray(payload)
-            ? payload
-            : [];
+              ? payload.jmcs
+              : Array.isArray(payload)
+                ? payload
+                : [];
           setReferenceList(jmcs);
         }
       }
@@ -123,7 +122,7 @@ export default function NewClientBillPage() {
 
   const handleAddReference = (refId: string) => {
     if (!refId) return;
-    
+
     // Auto-generate RA Bill No if it's empty based on the first selected document
     const selectedRef = referenceList.find((r: any) => String(r._id) === refId);
     let newRaBillNo = formData.raBillNo;
@@ -134,10 +133,10 @@ export default function NewClientBillPage() {
 
     if (!formData.referenceIds.includes(refId)) {
       const updatedIds = [...formData.referenceIds, refId];
-      setFormData(prev => ({ 
-        ...prev, 
+      setFormData(prev => ({
+        ...prev,
         raBillNo: newRaBillNo,
-        referenceIds: updatedIds 
+        referenceIds: updatedIds
       }));
       updateItemsForReferences(updatedIds);
     }
@@ -146,35 +145,35 @@ export default function NewClientBillPage() {
   const handleRemoveReference = (refId: string) => {
     const updatedIds = formData.referenceIds.filter(id => id !== refId);
     setFormData(prev => ({ ...prev, referenceIds: updatedIds }));
-    
+
     updateItemsForReferences(updatedIds);
   };
 
   const updateItemsForReferences = (selectedOptions: string[]) => {
     let allMappedItems: any[] = [];
-    
+
     selectedOptions.forEach(refId => {
       const selectedRef = referenceList.find(r => String(r._id) === refId);
-      
+
       if (selectedRef && selectedRef.items) {
         // Map items from MHROV or JMC
         const mappedItems = selectedRef.items.map((i: any) => {
           const doneQty = i.mhrovDoneQty || i.approvedQty || 0;
-          
+
           // Extract data depending on whether it's JMC (flat) or MHROV (populated itemId object)
           const itemObj = typeof i.itemId === 'object' && i.itemId !== null ? i.itemId : null;
           const dynamicData = itemObj?.dynamicData || {};
-          
+
           const loaSrNo = i.loaSrNo || i.loaSerialNo || dynamicData.loaSrNo || dynamicData.loaSerialNumber || dynamicData.sku || '';
           const itemName = i.description || i.itemName || dynamicData.name || dynamicData.description || 'Unknown Item';
           const tempCode = i.tempCode || dynamicData.tempCode || dynamicData.temp_code || dynamicData.sku || i.sku || '';
-          
-          const grossRate = billType === 'Supply' 
+
+          const grossRate = billType === 'Supply'
             ? (Number(dynamicData.supplyRateWithGst) || Number(dynamicData.supplyRate) || Number(dynamicData.supply_rate) || Number(dynamicData.boqRate) || Number(dynamicData.rate) || 0)
             : (Number(dynamicData.erectionRateWithGst) || Number(dynamicData.erectionRate) || Number(dynamicData.erection_rate) || Number(dynamicData.boqRate) || Number(dynamicData.rate) || 0);
           const baseRate = Number((grossRate > 0 && grossRate !== 1 ? grossRate / 1.18 : grossRate).toFixed(2));
           const finalBaseRate = isNaN(baseRate) ? 0 : baseRate;
-          
+
           const percentage = parseInt(formData.stage) || 100;
           const fullBaseAmount = doneQty * finalBaseRate;
           const billedBaseAmount = fullBaseAmount * (percentage / 100);
@@ -189,7 +188,7 @@ export default function NewClientBillPage() {
           } else {
             gstAmount = 0;
           }
-          
+
           return {
             refNumber: selectedRef.mhrovNumber || selectedRef.jmcNumber || selectedRef.certificateNumber || selectedRef.diNo || selectedRef._id,
             loaSrNo: loaSrNo,
@@ -202,9 +201,9 @@ export default function NewClientBillPage() {
               const itemIdStr = String(itemObj?._id || itemObj?.id || i.itemId);
               const loaMatch = String(loaSrNo);
               const match = i.diId?.lineItems?.find((diItem: any) => String(diItem.itemId) === itemIdStr && String(diItem.loaSerialNo) === loaMatch)
-                         || i.diId?.items?.find((diItem: any) => String(diItem.itemId) === itemIdStr && String(diItem.loaSerialNo) === loaMatch)
-                         || i.diId?.lineItems?.find((diItem: any) => String(diItem.itemId) === itemIdStr)
-                         || i.diId?.items?.find((diItem: any) => String(diItem.itemId) === itemIdStr);
+                || i.diId?.items?.find((diItem: any) => String(diItem.itemId) === itemIdStr && String(diItem.loaSerialNo) === loaMatch)
+                || i.diId?.lineItems?.find((diItem: any) => String(diItem.itemId) === itemIdStr)
+                || i.diId?.items?.find((diItem: any) => String(diItem.itemId) === itemIdStr);
               return match?.quantity || 0;
             })(),
             sourceDoneQty: doneQty,
@@ -217,24 +216,24 @@ export default function NewClientBillPage() {
         allMappedItems = [...allMappedItems, ...mappedItems];
       }
     });
-    
+
     // Group identical items (same source, item, and DI) to prevent duplicate rows
     const groupedItems = allMappedItems.reduce((acc: any[], current: any) => {
-      const existing = acc.find(item => 
-        item.refNumber === current.refNumber && 
-        item.itemId === current.itemId && 
+      const existing = acc.find(item =>
+        item.refNumber === current.refNumber &&
+        item.itemId === current.itemId &&
         item.diNo === current.diNo
       );
-      
+
       if (existing) {
-        existing.diQty += current.diQty; 
+        existing.diQty += current.diQty;
         existing.sourceDoneQty += current.sourceDoneQty;
         existing.raBillQty += current.raBillQty;
-        
+
         const percentage = parseInt(formData.stage) || 100;
         const fullBaseAmount = existing.raBillQty * existing.boqRate;
         existing.totalAmount = Number((fullBaseAmount * (percentage / 100)).toFixed(2));
-        
+
         if (billType === 'Supply' && formData.stage === '60%') {
           existing.gstAmount = Number((fullBaseAmount * 0.18).toFixed(2));
         } else if (billType === 'Supply' && (formData.stage === '30%' || formData.stage === '10%')) {
@@ -249,14 +248,14 @@ export default function NewClientBillPage() {
       }
       return acc;
     }, []);
-    
+
     setItems(groupedItems);
   };
 
   const handleItemChange = (index: number, field: string, value: string | number) => {
     const updatedItems = [...items];
     const val = Number(value);
-    
+
     if (field === 'raBillQty') {
       if (val > updatedItems[index].sourceDoneQty) {
         toast.error('Bill quantity cannot exceed Done quantity');
@@ -267,11 +266,11 @@ export default function NewClientBillPage() {
     if (field === 'boqRate') {
       updatedItems[index].boqRate = val;
     }
-    
+
     const percentage = parseInt(formData.stage) || 100;
     const fullBaseAmount = updatedItems[index].raBillQty * updatedItems[index].boqRate;
     updatedItems[index].totalAmount = Number((fullBaseAmount * (percentage / 100)).toFixed(2));
-    
+
     if (billType === 'Supply' && formData.stage === '60%') {
       updatedItems[index].gstAmount = Number((fullBaseAmount * 0.18).toFixed(2));
     } else if (billType === 'Supply' && (formData.stage === '30%' || formData.stage === '10%')) {
@@ -281,7 +280,7 @@ export default function NewClientBillPage() {
     } else {
       updatedItems[index].gstAmount = 0;
     }
-    
+
     setItems(updatedItems);
   };
 
@@ -289,11 +288,11 @@ export default function NewClientBillPage() {
     e.preventDefault();
     if (!formData.raBillNo) return toast.error('RA Bill No is required');
     if (formData.referenceIds.length === 0) return toast.error('Source reference is required');
-    
+
     if (!invoiceDoc) return toast.error('Invoice document is mandatory');
     if (!diDoc) return toast.error('DI document is mandatory');
     if (!mhrovDoc) return toast.error('MHROV document is mandatory');
-    
+
     setIsSubmitting(true);
     try {
       const payload = new FormData();
@@ -301,7 +300,7 @@ export default function NewClientBillPage() {
       payload.append('raBillDate', formData.raBillDate);
       payload.append('stage', formData.stage);
       payload.append('billType', billType);
-      
+
       let refType = 'JMCRegister';
       if (billType === 'Supply' && formData.stage === '60%') {
         refType = 'MHROV';
@@ -319,7 +318,7 @@ export default function NewClientBillPage() {
         else if (hasHC) refType = 'HandoverCertificate';
       }
       payload.append('referenceType', refType);
-      
+
       payload.append('referenceIds', JSON.stringify(formData.referenceIds));
       payload.append('items', JSON.stringify(items));
       payload.append('status', 'Pending PM Approval');
@@ -333,7 +332,7 @@ export default function NewClientBillPage() {
       additionalDocs.forEach((doc) => {
         payload.append('additionalDocs', doc);
       });
-      
+
       const res = await createClientBill(payload);
       if (res.success) {
         toast.success('Client Bill created successfully');
@@ -366,11 +365,11 @@ export default function NewClientBillPage() {
       <form onSubmit={handleSubmit} className="space-y-8">
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 md:p-8 space-y-6">
           <h2 className="text-lg font-semibold text-slate-800 border-b border-slate-100 pb-3">Bill Details</h2>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <div className="space-y-2">
               <label className="text-sm font-medium text-slate-700">Bill Type <span className="text-rose-500">*</span></label>
-              <select 
+              <select
                 className="w-full flex h-10 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
                 value={billType}
                 onChange={(e) => {
@@ -389,7 +388,7 @@ export default function NewClientBillPage() {
 
             <div className="space-y-2">
               <label className="text-sm font-medium text-slate-700">Stage <span className="text-rose-500">*</span></label>
-              <select 
+              <select
                 className="w-full flex h-10 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
                 value={formData.stage}
                 onChange={(e) => setFormData(prev => ({ ...prev, stage: e.target.value }))}
@@ -438,7 +437,7 @@ export default function NewClientBillPage() {
 
             <div className="space-y-2">
               <label className="text-sm font-medium text-slate-700">Source Documents <span className="text-rose-500">*</span></label>
-              <select 
+              <select
                 className="w-full flex h-10 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
                 value=""
                 onChange={(e) => handleAddReference(e.target.value)}
@@ -450,7 +449,7 @@ export default function NewClientBillPage() {
                   </option>
                 ))}
               </select>
-              
+
               {formData.referenceIds.length > 0 && (
                 <div className="flex flex-wrap gap-2 mt-3 p-2 bg-slate-50 border border-slate-100 rounded-md min-h-[48px]">
                   {formData.referenceIds.map(id => {
@@ -475,7 +474,7 @@ export default function NewClientBillPage() {
 
             <div className="space-y-2">
               <label className="text-sm font-medium text-slate-700">RA Bill No <span className="text-rose-500">*</span></label>
-              <Input 
+              <Input
                 required
                 placeholder="Enter Bill No"
                 value={formData.raBillNo}
@@ -513,7 +512,7 @@ export default function NewClientBillPage() {
               <h2 className="text-lg font-semibold text-slate-800">Bill Items</h2>
               <p className="text-xs text-slate-500">Adjust the bill quantities and BOQ rates.</p>
             </div>
-            
+
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm text-slate-600">
                 <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
@@ -571,16 +570,16 @@ export default function NewClientBillPage() {
                           )}
                           <td className="px-4 py-3 text-slate-500 text-center">{item.sourceDoneQty}</td>
                           <td className="px-4 py-2">
-                            <Input 
-                              type="number" 
+                            <Input
+                              type="number"
                               className="w-24 h-8"
                               value={item.raBillQty}
                               onChange={(e) => handleItemChange(idx, 'raBillQty', e.target.value)}
                             />
                           </td>
                           <td className="px-4 py-2">
-                            <Input 
-                              type="number" 
+                            <Input
+                              type="number"
                               className="w-28 h-8"
                               placeholder="BOQ Rate"
                               value={item.boqRate || ''}

@@ -767,9 +767,13 @@ function DemandNoteForm() {
     }
 
     // Filter out items that have no demand quantity (and exclude items tagged for another drawing)
-    const itemsWithDemand = items.filter(
-      i => Number(i.demandQty) > 0 && (!formData.drawingNumber || !i.drawingNumber || i.drawingNumber === formData.drawingNumber)
-    );
+    const itemsWithDemand = items.filter(i => {
+      if (Number(i.demandQty) <= 0) return false;
+      if (!i.drawingNumber) return true;
+      if (selectedDrawings.length > 0) return selectedDrawings.includes(i.drawingNumber);
+      if (formData.drawingNumber) return i.drawingNumber === formData.drawingNumber;
+      return true;
+    });
 
     const itemsToSave = itemsWithDemand.map(i => {
       const { isLoadingContext, ...rest } = i;

@@ -227,11 +227,19 @@ export default function StoreContractorSummaryPage() {
     }
   };
 
+  const roundQty = (val: any) => Math.round((Number(val) || 0) * 1000) / 1000;
+  const formatQty = (val: any) => roundQty(val).toLocaleString('en-IN', { maximumFractionDigits: 3 });
+
   const handleExportExcel = async () => {
     const exportData = await fetchAllForExport();
     if (!exportData.length) return alert('No data to export');
 
-    const wsData = exportData.map((r: any, index: number) => ({
+    const totalIssued = exportData.reduce((sum: number, r: any) => sum + roundQty(r.totalIssuedQty), 0);
+    const totalReturned = exportData.reduce((sum: number, r: any) => sum + roundQty(r.totalReturnQty), 0);
+    const totalStoreBal = exportData.reduce((sum: number, r: any) => sum + roundQty(r.totalBalanceQty), 0);
+    const totalContractorBal = exportData.reduce((sum: number, r: any) => sum + roundQty(r.contractorBalance), 0);
+
+    const wsData: any[] = exportData.map((r: any, index: number) => ({
       'Sr No': r.srNo || index + 1,
       'LOA Sr. No.': r.loaSerialNo || '-',
       'Temp Code': r.tempCode || '-',
@@ -239,11 +247,25 @@ export default function StoreContractorSummaryPage() {
       'Circle': r.circle || circle || store || 'All Circles',
       'Package': r.package || pkg || 'All Packages',
       'Unit': r.unit || 'Nos',
-      'Total Issued Qty': Math.round(r.totalIssuedQty || 0),
-      'Total Return Qty': Math.round(r.totalReturnQty || 0),
-      'Store Balance': Math.round(r.totalBalanceQty || 0),
-      'Contractor Balance': Math.round(r.contractorBalance || 0)
+      'Total Issued Qty': roundQty(r.totalIssuedQty),
+      'Total Return Qty': roundQty(r.totalReturnQty),
+      'Store Balance': roundQty(r.totalBalanceQty),
+      'Contractor Balance': roundQty(r.contractorBalance)
     }));
+
+    wsData.push({
+      'Sr No': '',
+      'LOA Sr. No.': '',
+      'Temp Code': '',
+      'Item Name': `TOTAL (${exportData.length} ITEMS)`,
+      'Circle': '',
+      'Package': '',
+      'Unit': '',
+      'Total Issued Qty': roundQty(totalIssued),
+      'Total Return Qty': roundQty(totalReturned),
+      'Store Balance': roundQty(totalStoreBal),
+      'Contractor Balance': roundQty(totalContractorBal)
+    });
 
     const ws = XLSX.utils.json_to_sheet(wsData);
     const wb = XLSX.utils.book_new();
@@ -262,10 +284,10 @@ export default function StoreContractorSummaryPage() {
     doc.setFontSize(10);
     doc.text(`Circle: ${circle || 'All'} | Package: ${pkg || 'All'} | Generated on: ${new Date().toLocaleDateString()}`, 14, 22);
     
-    const totalIssued = exportData.reduce((sum: number, r: any) => sum + Number(r.totalIssuedQty || 0), 0);
-    const totalReturned = exportData.reduce((sum: number, r: any) => sum + Number(r.totalReturnQty || 0), 0);
-    const totalStoreBal = exportData.reduce((sum: number, r: any) => sum + Number(r.totalBalanceQty || 0), 0);
-    const totalContractorBal = exportData.reduce((sum: number, r: any) => sum + Number(r.contractorBalance || 0), 0);
+    const totalIssued = exportData.reduce((sum: number, r: any) => sum + roundQty(r.totalIssuedQty), 0);
+    const totalReturned = exportData.reduce((sum: number, r: any) => sum + roundQty(r.totalReturnQty), 0);
+    const totalStoreBal = exportData.reduce((sum: number, r: any) => sum + roundQty(r.totalBalanceQty), 0);
+    const totalContractorBal = exportData.reduce((sum: number, r: any) => sum + roundQty(r.contractorBalance), 0);
 
     autoTable(doc, {
       startY: 28,
@@ -275,20 +297,20 @@ export default function StoreContractorSummaryPage() {
         row.loaSerialNo || '-',
         row.tempCode || '-',
         row.itemName || '-',
-        row.totalIssuedQty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
-        row.totalReturnQty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
-        row.totalBalanceQty?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0',
-        row.contractorBalance?.toLocaleString('en-IN', { maximumFractionDigits: 0 }) || '0'
+        formatQty(row.totalIssuedQty),
+        formatQty(row.totalReturnQty),
+        formatQty(row.totalBalanceQty),
+        formatQty(row.contractorBalance)
       ]),
       foot: [[
         '',
         '',
         '',
         `TOTAL (${exportData.length} ITEMS):`,
-        totalIssued.toLocaleString('en-IN', { maximumFractionDigits: 0 }),
-        totalReturned.toLocaleString('en-IN', { maximumFractionDigits: 0 }),
-        totalStoreBal.toLocaleString('en-IN', { maximumFractionDigits: 0 }),
-        totalContractorBal.toLocaleString('en-IN', { maximumFractionDigits: 0 })
+        formatQty(totalIssued),
+        formatQty(totalReturned),
+        formatQty(totalStoreBal),
+        formatQty(totalContractorBal)
       ]],
       showFoot: 'lastPage',
       headStyles: { fillColor: [241, 245, 249], textColor: [51, 65, 85], fontStyle: 'bold' },
@@ -414,9 +436,9 @@ export default function StoreContractorSummaryPage() {
               {(() => {
                 const selectedRows = data.filter((r, i) => selectedItems.has(getRowKey(r, i)));
                 const activeTotals = selectedRows.length > 0 ? selectedRows.reduce((acc, r) => ({
-                  totalIssuedQty: acc.totalIssuedQty + (Math.round(r.totalIssuedQty || 0)),
-                  totalReturnQty: acc.totalReturnQty + (Math.round(r.totalReturnQty || 0)),
-                  totalBalanceQty: acc.totalBalanceQty + (Math.round(r.totalBalanceQty || 0)),
+                  totalIssuedQty: acc.totalIssuedQty + roundQty(r.totalIssuedQty),
+                  totalReturnQty: acc.totalReturnQty + roundQty(r.totalReturnQty),
+                  totalBalanceQty: acc.totalBalanceQty + roundQty(r.totalBalanceQty),
                 }), { totalIssuedQty: 0, totalReturnQty: 0, totalBalanceQty: 0 }) : totals;
                 
                 return (
@@ -425,19 +447,19 @@ export default function StoreContractorSummaryPage() {
                       {selectedRows.length > 0 && <span className="absolute -top-2 -left-2 bg-emerald-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-sm">Selected</span>}
                       <div className="text-[10px] uppercase font-bold text-amber-800">Total Issued</div>
                       <div className="text-sm font-extrabold text-amber-950 font-mono">
-                        {Number(activeTotals.totalIssuedQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                        {formatQty(activeTotals.totalIssuedQty)}
                       </div>
                     </div>
                     <div className="bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg text-right">
                       <div className="text-[10px] uppercase font-bold text-blue-800">Total Returned</div>
                       <div className="text-sm font-extrabold text-blue-950 font-mono">
-                        {Number(activeTotals.totalReturnQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                        {formatQty(activeTotals.totalReturnQty)}
                       </div>
                     </div>
                     <div className="bg-indigo-600 text-white px-3.5 py-1.5 rounded-lg text-right shadow-xs">
                       <div className="text-[10px] uppercase font-bold text-indigo-200">Balance in Custody</div>
                       <div className="text-sm font-extrabold text-white font-mono">
-                        {Number(activeTotals.totalBalanceQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                        {formatQty(activeTotals.totalBalanceQty)}
                       </div>
                     </div>
                   </>
@@ -690,26 +712,26 @@ export default function StoreContractorSummaryPage() {
                         
                         {/* Issued Qty */}
                         <td className="py-2.5 px-4 text-right font-bold text-amber-900 bg-amber-50/30">
-                          {r.totalIssuedQty ? Number(r.totalIssuedQty).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : '0'}
+                          {formatQty(r.totalIssuedQty)}
                         </td>
 
                         {/* Return Qty */}
                         <td className="py-2.5 px-4 text-right font-bold text-blue-900 bg-blue-50/30">
-                          {r.totalReturnQty ? Number(r.totalReturnQty).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : '0'}
+                          {formatQty(r.totalReturnQty)}
                         </td>
 
                         {/* Balance Qty */}
                         <td className={`py-2.5 px-4 text-right font-extrabold ${
-                          (Math.round(r.totalBalanceQty || 0)) > 0 ? 'text-indigo-900 bg-indigo-50/60' : 'text-slate-400 bg-slate-50/40'
+                          roundQty(r.totalBalanceQty) > 0 ? 'text-indigo-900 bg-indigo-50/60' : 'text-slate-400 bg-slate-50/40'
                         }`}>
-                          {r.totalBalanceQty ? Number(r.totalBalanceQty).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : '0'}
+                          {formatQty(r.totalBalanceQty)}
                         </td>
 
                         {/* Contractor Balance Qty */}
                         <td className={`py-2.5 px-4 text-right font-extrabold ${
-                          (Math.round(r.contractorBalance || 0)) > 0 ? 'text-purple-900 bg-purple-50/60' : 'text-slate-400 bg-slate-50/40'
+                          roundQty(r.contractorBalance) > 0 ? 'text-purple-900 bg-purple-50/60' : 'text-slate-400 bg-slate-50/40'
                         }`}>
-                          {r.contractorBalance ? Number(r.contractorBalance).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : '0'}
+                          {formatQty(r.contractorBalance)}
                         </td>
                       </tr>
                     );
@@ -740,16 +762,16 @@ export default function StoreContractorSummaryPage() {
                           {selectedRows.length > 0 ? `Selected (${selectedRows.length} items):` : `Total (${totalItems.toLocaleString('en-IN', { maximumFractionDigits: 0 })} items):`}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-amber-300">
-                          {Number(activeTotals.totalIssuedQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                          {formatQty(activeTotals.totalIssuedQty)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-blue-300">
-                          {Number(activeTotals.totalReturnQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                          {formatQty(activeTotals.totalReturnQty)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-white bg-indigo-600 font-extrabold">
-                          {Number(activeTotals.totalBalanceQty || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                          {formatQty(activeTotals.totalBalanceQty)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-white bg-purple-600 font-extrabold">
-                          {Number(activeTotals.contractorBalance || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                          {formatQty(activeTotals.contractorBalance)}
                         </td>
                       </tr>
                     );

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { parseAndSanitizeCsv } from '../../utils/csv.util';
+import { expandCircle } from '../../utils/hierarchy';
 import { parse } from 'csv-parse';
 import { stringify } from 'csv-stringify/sync';
 import { asyncHandler } from '../../core/utils/asyncHandler';
@@ -1081,7 +1082,8 @@ function parseCsvDate(dateStr: string): Date | undefined {
 
 export const exportContractorAssignments = asyncHandler(async (req: Request, res: Response) => {
   const { contractorId, startDate, endDate, search } = req.query;
-  const filter: any = {};
+  const filter: any = { status: { $ne: 'Cancelled' } };
+  const andConditions: any[] = [];
   
   if (contractorId && contractorId !== 'All') {
     filter.contractorId = contractorId;
@@ -1095,8 +1097,7 @@ export const exportContractorAssignments = asyncHandler(async (req: Request, res
       end.setUTCHours(23, 59, 59, 999);
       dateQuery.$lte = end;
     }
-    filter.$and = filter.$and || [];
-    filter.$and.push({
+    andConditions.push({
       $or: [
         { minDate: dateQuery },
         { minDate: { $in: [null, undefined] }, date: dateQuery }
@@ -1106,8 +1107,7 @@ export const exportContractorAssignments = asyncHandler(async (req: Request, res
   
   if (search) {
     const searchRegex = { $regex: search as string, $options: 'i' };
-    filter.$and = filter.$and || [];
-    filter.$and.push({
+    andConditions.push({
       $or: [
         { assignmentNumber: searchRegex },
         { minNo: searchRegex },
@@ -1119,46 +1119,41 @@ export const exportContractorAssignments = asyncHandler(async (req: Request, res
   const user = (req as any).user;
   const isAdmin = user?.role?.name === 'Admin' || user?.role?.name === 'Super Admin' || user?.role?.permissions?.includes('*');
 
-  const SUB_STORE_MAP: Record<string, string[]> = {
-    'Solan': ['Solan', 'Kumarhatti', 'Nalagarh'],
-    'Nahan': ['Nahan'],
-    'Rohru': ['Rohru'],
-    'Rampur': ['Rampur'],
-  };
-
   if (user && !isAdmin) {
     if (user.assignedPackage && user.assignedPackage.trim()) {
       const normalizedPkg = user.assignedPackage.replace(/\s+/g, '');
       const regexStr = normalizedPkg.split('').map((char: string) => char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
-      filter.package = { $regex: new RegExp(`^\\s*${regexStr}\\s*$`, 'i') };
+      const pkgRegex = { $regex: new RegExp(`^\\s*${regexStr}\\s*$`, 'i') };
+      andConditions.push({
+        $or: [
+          { package: pkgRegex },
+          { package: { $in: [null, ''] } },
+          { package: { $exists: false } }
+        ]
+      });
     }
     
-    if (user.assignedSubcircle) {
-      const subcircleRegex = { $regex: new RegExp(`^\\s*${user.assignedSubcircle.trim()}\\s*$`, 'i') };
-      if (filter.$or) {
-        filter.$and = [{ $or: filter.$or }, { subcircle: subcircleRegex }];
-        delete filter.$or;
-      } else {
-        filter.subcircle = subcircleRegex;
-      }
-    } else if (user.assignedCircle) {
-      const allowedCircles = SUB_STORE_MAP[user.assignedCircle] || [user.assignedCircle];
-      const regexCircles = allowedCircles.map(c => new RegExp(`^${c}$`, 'i'));
-      
-      const scopeFilter = {
+    const scopeLoc = user.assignedSubcircle || user.assignedCircle;
+    if (scopeLoc) {
+      const expanded = expandCircle(scopeLoc);
+      const cMatch = expanded && expanded.length > 0
+        ? expanded.join('|')
+        : scopeLoc.toString().trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const cRegex = new RegExp(`(${cMatch})`, 'i');
+      andConditions.push({
         $or: [
-          { location: { $in: regexCircles } },
-          { circle: { $in: regexCircles } }
+          { location: cRegex },
+          { circle: cRegex },
+          { subcircle: cRegex },
+          { division: cRegex },
+          { 'lineItems.circle': cRegex }
         ]
-      };
-      
-      if (filter.$or) {
-        filter.$and = [{ $or: filter.$or }, scopeFilter];
-        delete filter.$or;
-      } else {
-        filter.$or = scopeFilter.$or;
-      }
+      });
     }
+  }
+
+  if (andConditions.length > 0) {
+    filter.$and = andConditions;
   }
   
   const assignments = await ContractorAssignment.find(filter)
@@ -1201,7 +1196,7 @@ export const exportContractorAssignments = asyncHandler(async (req: Request, res
         item.unit || '',
         item.hsnCode || '',
         item.demandQty || 0,
-        item.quantity || 0,
+        item.quantity !== undefined && item.quantity !== null ? item.quantity : (item.demandQty || 0),
         item.rate || 0,
         item.amount || 0,
         item.activity || ''

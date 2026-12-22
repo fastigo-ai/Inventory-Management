@@ -1811,6 +1811,13 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
   }
   // Package filter moved to end to filter master items instead of DB querying (since DB might lack package field)
 
+  const matchesSearchFilters = (lineTc: string, lineLoa: string, lineName: string) => {
+    if (tempCode && lineTc !== tempCode.toString().trim()) return false;
+    if (loaSrNo && !lineLoa.toLowerCase().includes(loaSrNo.toString().trim().toLowerCase())) return false;
+    if (itemName && !lineName.toLowerCase().includes(itemName.toString().trim().toLowerCase())) return false;
+    return true;
+  };
+
   const assignments = await ContractorAssignment.find(assignFilter).lean();
   assignments.forEach(doc => {
     const docCirc = doc.location || doc.circle;
@@ -1819,7 +1826,50 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     (doc.lineItems || []).forEach((line: any) => {
       const qty = Number(line.quantity !== undefined && line.quantity !== null ? line.quantity : (line.demandQty || 0));
       if (qty > 0) {
-        const targetKeys = getTargetKeys(line.itemId, line.tempCode, line.loaSrNo || line.loaSerialNo || line.sku, docCirc || line.circle);
+        let targetKeys = getTargetKeys(line.itemId, line.tempCode, line.loaSrNo || line.loaSerialNo || line.sku, docCirc || line.circle);
+        if (targetKeys.length === 0) {
+          const tc = String(line.tempCode || '').trim();
+          const lineLoa = String(line.loaSrNo || line.loaSerialNo || line.sku || '').trim();
+          const lineName = String(line.itemName || line.description || '').trim();
+          if (matchesSearchFilters(tc, lineLoa, lineName)) {
+            const tempNum = Number(tc);
+            const hasValidTemp = !isNaN(tempNum) && tempNum > 0;
+            const resolvedCircle = String((circle && circle !== 'all' ? circle : (docCirc || line.circle || ''))).trim();
+            const defaultLoaSr = lineLoa || tc || (line.itemId ? line.itemId.toString() : lineName);
+            const fallbackKey = isAllContractors
+              ? (hasValidTemp ? `TEMP_${tc}_${resolvedCircle.toLowerCase()}` : `NAME_${lineName.toLowerCase()}_${resolvedCircle.toLowerCase()}`)
+              : defaultLoaSr;
+            if (fallbackKey) {
+              if (!groupMap.has(fallbackKey)) {
+                groupMap.set(fallbackKey, {
+                  loaSerialNo: isAllContractors ? '-' : defaultLoaSr,
+                  tempCode: tc || '-',
+                  tempNum: hasValidTemp ? tempNum : 999999,
+                  itemName: lineName || '-',
+                  unit: String(line.unit || 'NOS').trim(),
+                  package: String(docPkg || line.package || '').trim(),
+                  circle: resolvedCircle,
+                  itemIds: new Set<string>(),
+                  totalIssuedQty: 0,
+                  totalReturnQty: 0,
+                  totalBalanceQty: 0,
+                  totalJmcDone: 0,
+                  totalWipConsumed: 0,
+                  contractorBalance: 0,
+                });
+              }
+              if (line.itemId) {
+                groupMap.get(fallbackKey)!.itemIds.add(line.itemId.toString());
+                itemIdToKeyMap.set(line.itemId.toString(), fallbackKey);
+              }
+              if (tc) {
+                if (!tempCodeToKeyMap.has(tc)) tempCodeToKeyMap.set(tc, new Set<string>());
+                tempCodeToKeyMap.get(tc)!.add(fallbackKey);
+              }
+              targetKeys = [fallbackKey];
+            }
+          }
+        }
         targetKeys.forEach(key => {
           if (groupMap.has(key)) {
             const grp = groupMap.get(key)!;

@@ -1762,6 +1762,58 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     return Array.from(keys);
   };
 
+  const ensureFallbackGroup = (line: any, docCirc: any, docPkg: any): string | null => {
+    const tc = String(line.tempCode || '').trim();
+    const tempNum = Number(tc);
+    const hasValidTemp = !isNaN(tempNum) && tempNum > 0;
+    const name = String(line.itemName || line.description || line.name || 'Unknown Item').trim();
+    const loaSr = String(line.loaSrNo || line.loaSerialNo || line.sku || '').trim();
+
+    if (loaSrNo && !loaSr.toLowerCase().includes(loaSrNo.toString().trim().toLowerCase())) return null;
+    if (itemName && !name.toLowerCase().includes(itemName.toString().trim().toLowerCase())) return null;
+    if (tempCode && tc !== tempCode.toString().trim()) return null;
+
+    const fallbackCircle = String(docCirc || line.circle || (circle && circle !== 'all' ? circle : '') || '').trim();
+    const itemCircle = fallbackCircle.toLowerCase();
+    const defaultLoaSr = loaSr || tc || (line.itemId ? line.itemId.toString() : name);
+
+    let groupKey = defaultLoaSr;
+    if (isAllContractors) {
+      groupKey = hasValidTemp ? `TEMP_${tc}_${itemCircle}` : `NAME_${name.toLowerCase()}_${itemCircle}`;
+    }
+
+    if (!groupMap.has(groupKey)) {
+      groupMap.set(groupKey, {
+        loaSerialNo: isAllContractors ? '-' : defaultLoaSr,
+        tempCode: tc || '-',
+        tempNum: hasValidTemp ? tempNum : 999999,
+        itemName: name,
+        unit: String(line.unit || 'NOS').trim(),
+        package: String(docPkg || line.package || '').trim(),
+        circle: fallbackCircle,
+        itemIds: new Set<string>(),
+        totalIssuedQty: 0,
+        totalReturnQty: 0,
+        totalBalanceQty: 0,
+        totalJmcDone: 0,
+        totalWipConsumed: 0,
+        contractorBalance: 0,
+      });
+    }
+
+    const grp = groupMap.get(groupKey)!;
+    if (line.itemId) {
+      const idStr = line.itemId.toString();
+      grp.itemIds.add(idStr);
+      itemIdToKeyMap.set(idStr, groupKey);
+    }
+    if (tc) {
+      if (!tempCodeToKeyMap.has(tc)) tempCodeToKeyMap.set(tc, new Set<string>());
+      tempCodeToKeyMap.get(tc)!.add(groupKey);
+    }
+    return groupKey;
+  };
+
   // 3. Aggregate Contractor Assignments (Issued Qty)
   const assignFilter: any = { status: { $ne: 'Cancelled' } };
   const assignAnd: any[] = [];
@@ -1824,51 +1876,12 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     const docPkg = doc.package;
 
     (doc.lineItems || []).forEach((line: any) => {
-      const qty = Number(line.quantity !== undefined && line.quantity !== null ? line.quantity : (line.demandQty || 0));
+      const qty = Number(line.quantity ?? line.demandQty ?? 0);
       if (qty > 0) {
         let targetKeys = getTargetKeys(line.itemId, line.tempCode, line.loaSrNo || line.loaSerialNo || line.sku, docCirc || line.circle);
         if (targetKeys.length === 0) {
-          const tc = String(line.tempCode || '').trim();
-          const lineLoa = String(line.loaSrNo || line.loaSerialNo || line.sku || '').trim();
-          const lineName = String(line.itemName || line.description || '').trim();
-          if (matchesSearchFilters(tc, lineLoa, lineName)) {
-            const tempNum = Number(tc);
-            const hasValidTemp = !isNaN(tempNum) && tempNum > 0;
-            const resolvedCircle = String((circle && circle !== 'all' ? circle : (docCirc || line.circle || ''))).trim();
-            const defaultLoaSr = lineLoa || tc || (line.itemId ? line.itemId.toString() : lineName);
-            const fallbackKey = isAllContractors
-              ? (hasValidTemp ? `TEMP_${tc}_${resolvedCircle.toLowerCase()}` : `NAME_${lineName.toLowerCase()}_${resolvedCircle.toLowerCase()}`)
-              : defaultLoaSr;
-            if (fallbackKey) {
-              if (!groupMap.has(fallbackKey)) {
-                groupMap.set(fallbackKey, {
-                  loaSerialNo: isAllContractors ? '-' : defaultLoaSr,
-                  tempCode: tc || '-',
-                  tempNum: hasValidTemp ? tempNum : 999999,
-                  itemName: lineName || '-',
-                  unit: String(line.unit || 'NOS').trim(),
-                  package: String(docPkg || line.package || '').trim(),
-                  circle: resolvedCircle,
-                  itemIds: new Set<string>(),
-                  totalIssuedQty: 0,
-                  totalReturnQty: 0,
-                  totalBalanceQty: 0,
-                  totalJmcDone: 0,
-                  totalWipConsumed: 0,
-                  contractorBalance: 0,
-                });
-              }
-              if (line.itemId) {
-                groupMap.get(fallbackKey)!.itemIds.add(line.itemId.toString());
-                itemIdToKeyMap.set(line.itemId.toString(), fallbackKey);
-              }
-              if (tc) {
-                if (!tempCodeToKeyMap.has(tc)) tempCodeToKeyMap.set(tc, new Set<string>());
-                tempCodeToKeyMap.get(tc)!.add(fallbackKey);
-              }
-              targetKeys = [fallbackKey];
-            }
-          }
+          const fk = ensureFallbackGroup(line, docCirc || line.circle, docPkg || line.package);
+          if (fk) targetKeys = [fk];
         }
         targetKeys.forEach(key => {
           if (groupMap.has(key)) {
@@ -1917,7 +1930,11 @@ export const getStoreContractorSummary = asyncHandler(async (req: Request, res: 
     (doc.lineItems || doc.items || []).forEach((line: any) => {
       const qty = Number(line.quantity || 0);
       if (qty > 0) {
-        const targetKeys = getTargetKeys(line.itemId, line.tempCode, line.loaSerialNo || line.sku, doc.circle || doc.store || line.circle);
+        let targetKeys = getTargetKeys(line.itemId, line.tempCode, line.loaSerialNo || line.sku, doc.circle || doc.store || line.circle);
+        if (targetKeys.length === 0) {
+          const fk = ensureFallbackGroup(line, doc.circle || doc.store || line.circle, doc.package || line.package);
+          if (fk) targetKeys = [fk];
+        }
         targetKeys.forEach(key => {
           if (groupMap.has(key)) {
             groupMap.get(key)!.totalReturnQty += qty;
